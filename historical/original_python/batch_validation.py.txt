@@ -1,0 +1,191 @@
+import torch
+
+from validation_backend import (
+    BASELINE,
+    native_flags,
+    checked_finite,
+)
+
+from validation_cuda_backend import (
+    RAW,
+    cuda_checked_finite,
+)
+
+DTYPES = {
+    torch.float32: 0,
+    torch.bfloat16: 1,
+}
+
+
+def ordered_reference(jobs):
+
+    for x, nn in jobs:
+        BASELINE(x, nn)
+
+
+def tensor_validation(jobs):
+
+    # V54C + V54D per-tensor reference.
+
+    for x, nn in jobs:
+
+        if x.device.type == "cuda":
+            cuda_checked_finite(x, nn)
+        else:
+            checked_finite(x, nn, threads=2)
+
+
+@torch.no_grad()
+def batch_validation(jobs):
+
+    # Hold all tensor references until the phase ends.
+    # No tensor concatenation and no full-state copy.
+
+    jobs = tuple(jobs)
+
+    stats = {
+        "cpu_tensors": 0,
+        "cuda_tensors": 0,
+        "cpu_elements": 0,
+        "cuda_elements": 0,
+        "cuda_launches": 0,
+        "explicit_cuda_result_reads": 0,
+        "error_buffer_bytes": 0,
+        "fallback": False,
+    }
+
+    for x, nn in jobs:
+
+        if (
+            x.dtype not in DTYPES
+            or x.layout != torch.strided
+            or not x.is_contiguous()
+            or x.device.type not in ("cpu", "cuda")
+            or type(nn) is not bool
+        ):
+            ordered_reference(jobs)
+            stats["fallback"] = True
+            return stats
+
+    cuda_devices = {
+        x.device
+        for x, _ in jobs
+        if x.device.type == "cuda"
+    }
+
+    # Only one CUDA device per rank in this candidate.
+    if len(cuda_devices) > 1:
+        raise RuntimeError(
+            "Multiple CUDA devices in validation batch"
+        )
+
+    cpu_error = 0
+    gpu_error = 0
+
+    if cuda_devices:
+
+        device = next(iter(cuda_devices))
+
+        with torch.cuda.device(device):
+
+            stream = torch.cuda.current_stream(device)
+
+            flag = torch.zeros(
+                1,
+                dtype=torch.int32,
+                device=device,
+            )
+
+            stats["error_buffer_bytes"] = 4
+
+            try:
+
+                # All launches share the same error flag
+                # on the same current stream.
+                # CPU checks run after submissions.
+
+                for x, nn in jobs:
+
+                    if x.device.type != "cuda":
+                        continue
+
+                    stats["cuda_tensors"] += 1
+                    stats["cuda_elements"] += x.numel()
+
+                    if x.numel() == 0:
+                        continue
+
+                    rc = RAW(
+                        x.data_ptr(),
+                        x.numel(),
+                        1,
+                        DTYPES[x.dtype],
+                        int(nn),
+                        flag.data_ptr(),
+                        256,
+                        stream.cuda_stream,
+                    )
+
+                    if rc != 0:
+                        raise RuntimeError(
+                            f"Batch CUDA launch failure: {rc}"
+                        )
+
+                    stats["cuda_launches"] += 1
+
+                for x, nn in jobs:
+
+                    if x.device.type == "cpu":
+
+                        cpu_error |= native_flags(
+                            x, nn, threads=2
+                        )
+
+                        stats["cpu_tensors"] += 1
+                        stats["cpu_elements"] += x.numel()
+
+                # The sole explicit host result read
+                # for this successful CUDA batch.
+
+                gpu_error = int(flag.item())
+
+                stats[
+                    "explicit_cuda_result_reads"
+                ] += 1
+
+            except BaseException:
+
+                # Ensure outstanding native accesses
+                # finish before releasing references.
+
+                stream.synchronize()
+                raise
+
+    else:
+
+        for x, nn in jobs:
+
+            cpu_error |= native_flags(
+                x, nn, threads=2
+            )
+
+            stats["cpu_tensors"] += 1
+            stats["cpu_elements"] += x.numel()
+
+    if gpu_error not in (0, 1, 2, 3):
+        raise RuntimeError(
+            f"Invalid CUDA error flag: {gpu_error}"
+        )
+
+    if cpu_error or gpu_error:
+
+        # Preserve the original tensor and chunk
+        # rejection order on numerical failure.
+
+        ordered_reference(jobs)
+
+        raise RuntimeError(
+            "Native/reference batch disagreement"
+        )
+
+    return stats

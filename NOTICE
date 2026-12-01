@@ -1,0 +1,38 @@
+NOTICE — TianBao-HeteroTrain
+
+## Project license
+
+The author's original code and documentation are provided under the
+Non-Commercial Research and Portfolio License
+(LicenseRef-NC-Research-1.0). Commercial use requires prior written
+authorization.
+
+This project license applies only to original materials. It does not
+relicense, replace, or add commercial restrictions to third-party components.
+
+## Historical source and missing native code
+
+Selected historical Python snapshots are included as non-executable
+`.py.txt` references for provenance and study. They are not an installable
+training engine. The final archive does not contain the original CUDA/C++
+optimizer source, build scripts, native `.so` files, model weights, corpora,
+checkpoint binaries, or the complete original training plan.
+
+The two embedded AVX2/AVX-512 audit scripts under `historical/embedded_native/`
+are historical audit references, not production optimizer kernels.
+
+## Third-party software observed in the historical environment
+
+Exact versions/commits may be UNKNOWN. No upstream source tree is vendored.
+
+- PyTorch — BSD-3-Clause
+- Transformers / Hugging Face libraries — Apache-2.0 (individual model assets may differ)
+- CUDA Toolkit / NCCL — NVIDIA terms
+- MiniCPM-o 4.5 model card — check the upstream model card; model weights are not distributed here
+
+## Data and results
+
+No training corpus, token arrays, prompts, raw logs, private evidence archive,
+model weights, or checkpoint binaries are distributed. Aggregate metrics are
+provided for research documentation. Historical results are not production
+performance or quality guarantees.

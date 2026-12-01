@@ -1,0 +1,158 @@
+import os
+import ctypes as C
+
+from pathlib import Path
+
+import torch
+
+from validation_backend import (
+    BASELINE,
+    NativeCPUValidationAdamW,
+    checked_finite,
+)
+
+ROOT = Path(os.environ["V54D_RUN_DIR"])
+
+LIB = C.CDLL(
+    str(ROOT / "libvalidation_cuda_v54d.so")
+)
+
+RAW = LIB.validate_cuda_v54d
+
+RAW.argtypes = [
+    C.c_void_p,
+    C.c_int64,
+    C.c_int64,
+    C.c_int,
+    C.c_int,
+    C.c_void_p,
+    C.c_int,
+    C.c_void_p,
+]
+
+RAW.restype = C.c_int
+
+DTYPES = {
+    torch.float32: 0,
+    torch.bfloat16: 1,
+}
+
+
+def grouped_flags(
+    x,
+    groups=1,
+    nonnegative=False,
+    block=256,
+):
+
+    assert x.device.type == "cuda"
+    assert x.dtype in DTYPES
+    assert x.layout == torch.strided
+    assert x.is_contiguous()
+    assert groups > 0
+    assert x.numel() % groups == 0
+
+    n = x.numel() // groups
+
+    with torch.cuda.device(x.device):
+
+        # Initialize the small error buffer on
+        # the same stream as the validation kernel.
+
+        flags = torch.zeros(
+            groups,
+            device=x.device,
+            dtype=torch.int32,
+        )
+
+        stream = torch.cuda.current_stream(
+            x.device
+        )
+
+        rc = RAW(
+            x.data_ptr(),
+            n,
+            groups,
+            DTYPES[x.dtype],
+            int(nonnegative),
+            flags.data_ptr(),
+            block,
+            stream.cuda_stream,
+        )
+
+        if rc != 0:
+            raise RuntimeError(
+                f"CUDA validation launch failure: {rc}"
+            )
+
+    return flags
+
+
+def cuda_flags(x, nonnegative=False, block=256):
+
+    # One host result read for the complete tensor.
+
+    value = int(
+        grouped_flags(
+            x,
+            groups=1,
+            nonnegative=nonnegative,
+            block=block,
+        ).item()
+    )
+
+    if value not in (0, 1, 2, 3):
+        raise RuntimeError(
+            f"Invalid CUDA validation flag: {value}"
+        )
+
+    return value
+
+
+def cuda_checked_finite(
+    x, nonnegative=False
+):
+
+    if (
+        x.device.type != "cuda"
+        or x.dtype not in DTYPES
+        or x.layout != torch.strided
+        or not x.is_contiguous()
+    ):
+        return BASELINE(x, nonnegative)
+
+    flags = cuda_flags(
+        x.detach(),
+        nonnegative
+    )
+
+    if flags:
+
+        # Preserve baseline chunk ordering and
+        # exact error messages on the failure path.
+
+        BASELINE(x, nonnegative)
+
+        raise RuntimeError(
+            f"Native/PyTorch CUDA disagreement: {flags}"
+        )
+
+
+class NativeHybridValidationAdamW(
+    NativeCPUValidationAdamW
+):
+
+    @staticmethod
+    def _finite(x, nonnegative=False):
+
+        if x.device.type == "cuda":
+
+            return cuda_checked_finite(
+                x, nonnegative
+            )
+
+        return checked_finite(
+            x,
+            nonnegative,
+            threads=2,
+        )

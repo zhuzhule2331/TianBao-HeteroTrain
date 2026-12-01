@@ -1,0 +1,85 @@
+import ast,inspect,textwrap,types,os,json,re,hashlib,collections
+from pathlib import Path
+import torch
+import master_adamw_heterogeneous as base
+
+def local(p):return p.to_local() if hasattr(p,'to_local') else p
+
+def make_patch():
+    src=textwrap.dedent(inspect.getsource(base.HeterogeneousMasterAdamW._update_domain))
+    tree=ast.parse(src);fn=tree.body[0]
+    assert isinstance(fn,ast.FunctionDef) and [a.arg for a in fn.args.args]==['self','domain','jobs']
+    loops=[n for n in ast.walk(fn) if isinstance(n,ast.For) and isinstance(n.iter,ast.Name) and n.iter.id=='jobs']
+    assert len(loops)==1,'UNSUPPORTED_JOB_LOOP'
+    loop=loops[0];assert isinstance(loop.target,(ast.Tuple,ast.List)) and isinstance(loop.target.elts[0],ast.Name)
+    param=loop.target.elts[0].id
+    calls=[]
+    for n in ast.walk(loop):
+        if isinstance(n,ast.Call):
+            idx=[i for i,a in enumerate(n.args) if isinstance(a,ast.Name) and a.id=='seed']
+            if idx:
+                assert len(idx)==1 and idx[0]+1<len(n.args)
+                j=idx[0];offset=n.args[j+1]
+                assert any(isinstance(x,ast.Name) and x.id=='counter' for x in ast.walk(offset)),('UNSUPPORTED_RNG_OFFSET',ast.unparse(offset))
+                calls.append((n,j))
+    assert len(calls)==2,('NATIVE_CALL_COUNT',len(calls))
+    # Keep the physical domain counter and its updates intact. Rebase only native RNG arguments.
+    for n,j in calls:
+        old=ast.unparse(n.args[j+1]);n.args[j]=ast.Name(id='_g8_seed',ctx=ast.Load());n.args[j+1]=ast.parse(f'({old}) - _g8_physical_start + _g8_logical_start',mode='eval').body
+    loop.body[:0]=ast.parse(f'_g8_physical_start = counter\n_g8_seed, _g8_logical_start = self._g8_rng({param}, domain)\n').body
+    ast.fix_missing_locations(tree);ns=dict(vars(base));exec(compile(tree,'<g8-logical-rng>', 'exec'),ns)
+    return ns[fn.name],src,ast.unparse(tree)
+
+def install(opt, entries, reference):
+    # entries: (canonical name, parameter); reference: name -> original domain.
+    params=[p for g in opt.param_groups for p in g['params']]
+    assert [id(p) for _,p in entries]==[id(p) for p in params]
+    assert len({name for name,_ in entries})==len(entries) and set(reference)=={name for name,_ in entries}
+    starts={'cpu':0,'cuda':0};physical={'cpu':0,'cuda':0};mapping={};rows=[]
+    for name,p in entries:
+        w=local(p);d=reference[name];actual=w.device.type;n=w.numel();assert d in starts and actual in starts
+        mapping[id(p)]=(d,starts[d],n);starts[d]+=n;physical[actual]+=n
+        rows.append(dict(name=name,shape=list(w.shape),numel=n,reference=d,physical=actual,prefix=mapping[id(p)][1],global_shape=list(p.shape),shard_placements=str(getattr(p,'placements',None))))
+    seeds=dict(opt.sr_seeds);assert opt.sr_counters=={'cpu':0,'cuda':0}
+    fn,_,_=make_patch();original_step=opt.step
+    def rng(self,p,domain):
+        ref,prefix,n=mapping[id(p)];assert local(p).device.type==domain and local(p).numel()==n
+        assert physical[domain]>0 and self.sr_counters[domain]%physical[domain]==0
+        s=self.sr_counters[domain]//physical[domain]
+        offset=s*starts[ref]+prefix
+        assert 0<=offset and offset+n<=2**64-1
+        return seeds[ref],offset
+    def step(self,closure=None):
+        error=None
+        try:
+            assert closure is None and self.sr_seeds==seeds
+            if not all(p.grad is not None and local(p.grad).numel()==local(p).numel() for p in params):
+                raise RuntimeError('G8_REQUIRES_ALL_GRADIENTS')
+            assert all(self.sr_counters[d]%physical[d]==0 for d in physical if physical[d])
+            assert len({self.sr_counters[d]//physical[d] for d in physical if physical[d]})==1
+        except Exception as e:error=e
+        self._vote(error)
+        return original_step(closure)
+    opt._g8_rng=types.MethodType(rng,opt);opt._update_domain=types.MethodType(fn,opt);opt.step=types.MethodType(step,opt)
+    return rows,starts,physical
+
+def full_install(model,optimizer,params,layers,mapped):
+    names={id(p):name for name,p in model.named_parameters()};assert len(params)==399 and all(id(p) in names for p in params),'CANONICAL_NAMES_MISSING'
+    entries=[(names[id(p)],p) for p in params];ref={};counts=collections.Counter();physical=collections.Counter();rows=[]
+    for name,p in entries:
+        m=re.search(r'(?:^|\.)llm\.model\.layers\.(\d+)\.',name)
+        i=int(m.group(1)) if m else None
+        if i is not None:assert 0<=i<36;counts[i]+=1
+        ref[name]='cuda' if i is not None and i<16 else 'cpu'
+        actual='cuda' if i in layers else 'cpu';w=local(p);assert w.device.type==actual,('PHYSICAL_PLACEMENT',name,actual,w.device.type)
+        physical[actual]+=w.numel()
+    assert len(layers) in (15,16) and len(set(layers))==len(layers)
+    expect_cuda=len(layers)*96473216
+    assert counts=={i:11 for i in range(36)} and physical=={'cpu':4094597632-expect_cuda,'cuda':expect_cuda}
+    if mapped:rows,starts,actual=install(optimizer,entries,ref)
+    else:
+        assert layers==list(range(16)); starts={'cpu':0,'cuda':0};actual=dict(physical)
+        for name,p in entries:
+            w=local(p);d=ref[name];rows.append(dict(name=name,shape=list(w.shape),numel=w.numel(),reference=d,physical=d,prefix=starts[d],global_shape=list(p.shape),shard_placements=str(getattr(p,'placements',None))));starts[d]+=w.numel()
+    assert starts=={'cpu':2551026176,'cuda':1543571456} and actual==dict(physical)
+    path=Path(os.environ['NIGHT_TRIAL'])/f'placement_rank{os.environ["RANK"]}.json';path.write_text(json.dumps(dict(mapped=mapped,layers=layers,rows=rows,reference_counts=starts,physical_counts=actual),indent=2)+'\n')

@@ -1,0 +1,112 @@
+import os
+import ctypes as C
+
+from pathlib import Path
+
+import torch
+
+from master_adamw_heterogeneous import (
+    HeterogeneousMasterAdamW,
+)
+
+from master_adamw_heterogeneous_v2 import (
+    HeterogeneousMasterAdamWV2,
+)
+
+ROOT = Path(os.environ["V54C_RUN_DIR"])
+
+LIB = C.CDLL(
+    str(ROOT / "libvalidation_cpu_v54c.so")
+)
+
+RAW = LIB.validate_cpu_v54c
+
+RAW.argtypes = [
+    C.c_void_p,
+    C.c_int64,
+    C.c_int,
+    C.c_int,
+    C.c_int,
+]
+
+RAW.restype = C.c_int
+
+DTYPE = {
+    torch.float32: 0,
+    torch.bfloat16: 1,
+}
+
+BASELINE = HeterogeneousMasterAdamW._finite
+
+
+def native_flags(x, nonnegative=False, threads=2):
+
+    assert x.device.type == "cpu"
+    assert x.dtype in DTYPE
+    assert x.is_contiguous()
+    assert x.layout == torch.strided
+
+    flat = x.detach().view(-1)
+
+    flags = RAW(
+        flat.data_ptr(),
+        flat.numel(),
+        DTYPE[flat.dtype],
+        int(nonnegative),
+        threads,
+    )
+
+    if flags not in (0, 1, 2, 3):
+        raise RuntimeError(
+            f"Native validation interface failure: {flags}"
+        )
+
+    return flags
+
+
+def checked_finite(x, nonnegative=False, threads=2):
+
+    # Only replace the exact CPU FP32/BF16 path.
+    # Keep the old semantics for unsupported tensors.
+
+    if (
+        x.device.type != "cpu"
+        or x.dtype not in DTYPE
+        or x.layout != torch.strided
+        or not x.is_contiguous()
+    ):
+        return BASELINE(x, nonnegative)
+
+    flags = native_flags(
+        x, nonnegative, threads
+    )
+
+    if flags:
+
+        # Preserve the original chunk-wise error
+        # ordering and exact error messages.
+
+        BASELINE(x, nonnegative)
+
+        # If the native checker disagrees with
+        # PyTorch, fail closed rather than proceed.
+
+        raise RuntimeError(
+            f"Native/PyTorch validation disagreement: {flags}"
+        )
+
+
+class NativeCPUValidationAdamW(
+    HeterogeneousMasterAdamWV2
+):
+
+    validation_threads = 2
+
+    @staticmethod
+    def _finite(x, nonnegative=False):
+
+        return checked_finite(
+            x,
+            nonnegative,
+            threads=2
+        )

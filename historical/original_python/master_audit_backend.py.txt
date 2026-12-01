@@ -1,0 +1,212 @@
+import os
+import ctypes as C
+from pathlib import Path
+
+import torch
+
+from validation_backend import native_flags
+from validation_cuda_backend import cuda_flags
+
+ROOT = Path(os.environ["V54E1_RUN_DIR"])
+
+LIB = C.CDLL(
+    str(ROOT / "libmaster_audit_cpu.so")
+)
+
+RAW = LIB.master_audit_cpu
+
+RAW.argtypes = [
+    C.c_void_p,
+    C.c_void_p,
+    C.c_void_p,
+    C.c_void_p,
+    C.c_int64,
+    C.c_int,
+]
+
+RAW.restype = C.c_int
+
+CHUNK = 2**20
+
+
+def check_layout(w, master, avg, var):
+
+    assert master.device.type == "cpu"
+    assert master.dtype == torch.float32
+
+    for x in (w, avg, var):
+
+        assert x.device == w.device
+        assert x.dtype == torch.bfloat16
+        assert x.shape == w.shape
+
+    assert master.shape == w.shape
+    assert w.device.type in ("cpu", "cuda")
+
+    for x in (w, master, avg, var):
+
+        assert x.layout == torch.strided
+        assert x.is_contiguous()
+
+
+@torch.no_grad()
+def baseline_audit(w, master, avg, var):
+
+    # Same chunk size, predicates and predicate order
+    # as the historical external master audit.
+
+    check_layout(w, master, avg, var)
+
+    wf = w.detach().view(-1)
+    mf = master.detach().view(-1)
+    af = avg.detach().view(-1)
+    vf = var.detach().view(-1)
+
+    for off in range(0, w.numel(), CHUNK):
+
+        idx = slice(
+            off, min(off + CHUNK, w.numel())
+        )
+
+        chunk = mf[idx]
+
+        assert torch.isfinite(
+            chunk
+        ).all().item(), "Non-finite master"
+
+        assert torch.isfinite(
+            af[idx]
+        ).all().item(), "Non-finite first moment"
+
+        assert torch.isfinite(
+            vf[idx]
+        ).all().item(), "Non-finite second moment"
+
+        assert (
+            vf[idx] >= 0
+        ).all().item(), "Negative second moment"
+
+        expected = chunk.to(
+            device=w.device,
+            dtype=torch.bfloat16,
+        )
+
+        assert torch.equal(
+            wf[idx], expected
+        ), "Master/weight mismatch"
+
+
+def cpu_audit_flags(
+    w, master, avg, var, threads=2
+):
+
+    check_layout(w, master, avg, var)
+    assert w.device.type == "cpu"
+
+    result = RAW(
+        master.data_ptr(),
+        w.data_ptr(),
+        avg.data_ptr(),
+        var.data_ptr(),
+        w.numel(),
+        threads,
+    )
+
+    if not 0 <= result <= 31:
+
+        raise RuntimeError(
+            f"Invalid CPU audit result: {result}"
+        )
+
+    return result
+
+
+def fail_closed(
+    w, master, avg, var, flags
+):
+
+    # Replay the old audit to preserve the
+    # original predicate and chunk rejection order.
+
+    baseline_audit(
+        w, master, avg, var
+    )
+
+    raise RuntimeError(
+        f"Native/reference audit disagreement: {flags}"
+    )
+
+
+@torch.no_grad()
+def optimized_audit(
+    w, master, avg, var, threads=2
+):
+
+    check_layout(w, master, avg, var)
+
+    if w.device.type == "cpu":
+
+        flags = cpu_audit_flags(
+            w, master, avg, var, threads
+        )
+
+        if flags:
+            fail_closed(
+                w, master, avg, var, flags
+            )
+
+        return
+
+    # GPU-resident weight/moments:
+    # reuse verified full-tensor validation.
+
+    flags = (
+        native_flags(master, False, threads)
+        | cuda_flags(avg, False)
+        | cuda_flags(var, True)
+    )
+
+    if flags:
+
+        fail_closed(
+            w, master, avg, var, flags
+        )
+
+    # Preserve the original transfer/conversion
+    # semantics. Batch equality results on-device.
+
+    wf = w.detach().view(-1)
+    mf = master.detach().view(-1)
+
+    ok = torch.ones(
+        (),
+        device=w.device,
+        dtype=torch.bool,
+    )
+
+    for off in range(0, w.numel(), CHUNK):
+
+        idx = slice(
+            off, min(off + CHUNK, w.numel())
+        )
+
+        expected = mf[idx].to(
+            device=w.device,
+            dtype=torch.bfloat16,
+        )
+
+        ok.logical_and_(
+            torch.eq(
+                wf[idx], expected
+            ).all()
+        )
+
+    # Exactly one explicit equality-result
+    # host read per complete tensor.
+
+    if not ok.item():
+
+        fail_closed(
+            w, master, avg, var,
+            "CUDA weight mismatch"
+        )

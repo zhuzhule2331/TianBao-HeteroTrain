@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Read-only post-2516 real-corpus lab. Existing training candidates, never synth/repeat.
+Each GPU trial is independent. No production writes. Packed documents are NOT native long dialogs.
+"""
+import collections, contextlib, gc, hashlib, json, math, os, pathlib, signal, statistics, sys, tarfile, tempfile, traceback, types
+P=pathlib.Path; SELF=P(__file__).resolve(); ROOT=SELF.parent
+OLD=ROOT/'tianbao_post2516_lab.py'
+OLD_SHA='8ad3b6c5fdd29857069b016b78e173e866b250d5b2824e6f2cea2d461a9a0805'
+AUDIT=ROOT/'tianbao_post2516_readonly_audit.py'
+AUDIT_SHA='ea05a91aab6ae060c62983a4446d549c8b30ba09a6558664aebc59be384685a6'
+def sha(p):
+    h=hashlib.sha256()
+    with P(p).open('rb') as f:
+        for b in iter(lambda:f.read(8*2**20),b''):h.update(b)
+    return h.hexdigest()
+def need(x,msg):
+    if not x:raise RuntimeError(msg)
+need(sha(OLD)==OLD_SHA and sha(AUDIT)==AUDIT_SHA,'DEPENDENCY_HASH')
+import tianbao_post2516_lab as lab
+import tianbao_post2516_readonly_audit as audit
+JOB,RUN,CK,CLOSE,MODEL,START=lab.JOB,lab.RUN,lab.CK,lab.CLOSE,lab.MODEL,lab.START
+read,save,log=lab.read,lab.save,lab.log
+BASE=JOB/'post2516_lab_a76twhtb'
+N=8189195264
+ORIGINAL_SOURCE_CODE=lab.source_code
+FATAL=('GPU_MAX_OPERATING_TEMP','GPU_IDENTITY','GPU_MODEL_OR_POWER_CAP','INVALID_GPU_TELEMETRY','HOST_AVAILABLE_RAM','STARTUP_HEADROOM','OTHER_QUEUE','OTHER_ACTIVE_PROCESS','DEPENDENCY_HASH','FROZEN_SOURCE','CKPT_DATA_HASH','MODEL_HASH','SOURCE_CHANGED','TELEMETRY_FAILED','TELEMETRY_TIMEOUT')
+
+def key(row):
+    return hashlib.sha256(json.dumps([row['ids'],row['start']],separators=(',',':')).encode()).hexdigest()
+def row_meta(row):
+    return {k:row[k] for k in ('source_kind','source_row','record_id','category','source_member','record_sha256_local') if k in row}|{'token_contract_sha256':key(row),'length':len(row['ids']),'target':len(row['ids'])-row['start']}
+def check_row(row):
+    need(isinstance(row['ids'],list) and all(type(x)==int and x>=0 for x in row['ids']) and 0<row['start']<len(row['ids']),'ROW_CONTRACT')
+    need(not row.get('synthetic_capacity_only'),'SYNTHETIC_ROW_FORBIDDEN')
+
+def native(row):
+    check_row(row)
+    return dict(ids=row['ids'],start=row['start'],data_scope='NATIVE_EXISTING_CORPUS',components=[row_meta(row)])
+def packed(parts):
+    need(len(parts)>1 and len({key(x) for x in parts})==len(parts),'PACK_DUPLICATE')
+    for x in parts:check_row(x)
+    # Previous complete conversations are context; final assistant only is supervised.
+    # Keep original template delimiters. Not isolated-document attention or natural 40K dialog.
+    ids=[t for x in parts for t in x['ids']]
+    return dict(ids=ids,start=sum(len(x['ids']) for x in parts[:-1])+parts[-1]['start'],data_scope='PACKED_DISTINCT_EXISTING_CORPUS',components=[row_meta(x) for x in parts])
+
+def select(pool,cap,count,floor=.90):
+    """Prefer native near-cap rows, otherwise pack distinct complete records.
+    Never truncate, pad, repeat a source record inside a trial, or use validation data.
+    """
+    low=math.ceil(cap*floor);remain=sorted(((key(x),x) for x in pool if len(x['ids'])<=cap),key=lambda kx:(-len(kx[1]['ids']),kx[0]))
+    selected=[];used=set()
+    for k,x in remain:
+        if len(selected)==count:break
+        if len(x['ids'])>=low and k not in used:
+            selected.append(native(x));used.add(k)
+    while len(selected)<count:
+        parts=[];partkeys=set();total=0
+        for k,x in remain:
+            if k in used or k in partkeys:continue
+            if total+len(x['ids'])<=cap:
+                parts.append(x);partkeys.add(k);total+=len(x['ids'])
+            if total==cap:break
+        if total<low:break
+        need(parts,'EMPTY_PACK')
+        selected.append(native(parts[0]) if len(parts)==1 else packed(parts));used.update(partkeys)
+    # Pair nearby lengths, not arbitrary padding. Every test records actual lengths.
+    return sorted(selected,key=lambda x:len(x['ids']),reverse=True)
+
+def corpus(out):
+    import tianbao_after1792 as a
+    from transformers import AutoTokenizer
+    _,_,q,_,n,_,_=lab.imports()
+    need(sha(a.BUNDLE)=='c52aaf1727652e1ff890cf2955b74117713c233b9424b607b73bb674063306b8','BUNDLE_HASH')
+    plan=read(RUN/'plan.json');admitted=JOB/'admitted_tokens.jsonl'
+    need(sha(admitted)==plan['admission_sha256'],'ADMISSION_HASH')
+    manifest=read(RUN/'source_manifest.json');hits=[P(p) for p in manifest if P(p).name=='long_admitted_tokens.jsonl']
+    need(len(hits)==1 and hits[0].is_relative_to(JOB),'LONG_POOL_PATH');longfile=hits[0]
+    need(sha(longfile)==manifest[str(longfile)],'LONG_POOL_HASH')
+    # Reuse approved-for-experimental-technical-use private records only.
+    # Original corpus is AI-assisted; no claim of human-authored or semantic approval.
+    ex=a.exclusions();gate=ROOT/'TianBao_QualityGate_v0.1';rr,fields=q.review_csv(gate/'reports/review_queue.csv');need({'id','review_priority'}<=set(fields),'REVIEW_SCHEMA')
+    blocked={x['id'] for x in rr if x['review_priority'].strip().upper().startswith('P0')}
+    for name in ('decisions.csv','pilot_decisions.csv'):
+        p=gate/'review'/name
+        if p.exists():
+            rr,fields=q.review_csv(p);need({'id','decision'}<=set(fields),'DECISION_SCHEMA');blocked.update(x['id'] for x in rr if x['decision'].strip().lower() in ('reject','rewrite'))
+    tok=AutoTokenizer.from_pretrained(str(MODEL),trust_remote_code=True,local_files_only=True)
+    deferred={int(x['row']):str(x['id']) for x in q.rows(JOB/'rejected_rows.jsonl') if x['source']=='private_long' and x['reason']=='deferred_sequence_gt2048'}
+    need(len(deferred)==read(JOB/'admission.json')['by_source']['private_long']['deferred_sequence_gt2048']==741,'DEFERRED_BINDING')
+    pool=[];seen=set();counts=collections.Counter()
+    def add(x):
+        check_row(x);k=key(x)
+        if str(x.get('record_id')) in blocked or k in seen:return
+        need(all(t<len(tok) for t in x['ids']),'VOCAB');seen.add(k);pool.append(x)
+    # Use only frozen original admitted rows (including already-used training records).
+    for x in q.rows(longfile):add(x)
+    # Re-admit previously deferred >8K records under SAME schema, P0, eval-exclusion,
+    # target cap and dedup policy, except sequence cap now 40960. Never use val/test.
+    for member,i,x in q.nested_rows(a.BUNDLE,a.LONG+'.zip',[a.LONG+'/data/train_text_candidate_DO_NOT_TRAIN.jsonl']):
+        if i not in deferred:continue
+        counts['scanned']+=1;k=str(x.get('id',str(i)));need(k==deferred[i],'DEFERRED_ID')
+        msgs=x.get('messages')
+        if k in blocked:counts['blocked']+=1;continue
+        if not q.text_contract(msgs) or any(x.get(t) for t in ('image','images','audio','audios','video','videos')):counts['schema']+=1;continue
+        if any(n.norm(m['content']) in ex for m in msgs if m['role']=='user'):counts['eval_overlap']+=1;continue
+        try:z,reason=a.encode(tok,msgs,cap=40960,target=64)
+        except Exception as e:counts['tokenizer_'+type(e).__name__]+=1;continue
+        if reason:counts[reason]+=1;continue
+        if len(z['ids'])<=8192:continue
+        z.update(source_kind='private_long_deferred_technical_readmission',source_row=i,record_id=k,source_member=member,category=str(x.get('category') or x.get('task') or 'unknown'),record_sha256_local=hashlib.sha256(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest())
+        before=len(pool);add(z);counts['accepted_new_long']+=len(pool)-before
+    need(counts['scanned']==741,'DEFERRED_COVERAGE')
+    # Only use short private admitted records as optional gap fillers; not public/future candidates.
+    for x in q.rows(admitted):
+        if x.get('source_kind') in ('private_current','private_long') and len(x['ids'])>=128:add(x)
+    need(pool,'NO_ELIGIBLE_CORPUS')
+    report=dict(policy='EXISTING_AI_ASSISTED_CORPUS_TECHNICAL_ONLY',native_max=max(len(x['ids']) for x in pool),eligible=len(pool),counts=dict(counts),histogram={str(c):sum(len(x['ids'])>=c for x in pool) for c in (4096,8192,16384,24576,32768,40960)},no_validation_test_training=True,no_synthetic_token_repetition=True,semantic_quality_verified=False,license_verified=False,source_hashes={str(admitted):sha(admitted),str(longfile):sha(longfile),str(a.BUNDLE):sha(a.BUNDLE)})
+    save(out/'corpus_report.json',report);log('CORPUS',report);return pool
+
+def install_chunked_mlp(llm,chunk):
+    """Token-wise MLP only, non-reentrant checkpoint per chunk. No attention split.
+    Installed before fully_shard. Experimental nested checkpoint compatibility.
+    """
+    import torch
+    from torch.utils.checkpoint import checkpoint
+    need(chunk in (2048,4096),'MLP_CHUNK')
+    for layer in llm.model.layers:
+        mlp=layer.mlp;original=mlp.forward
+        def forward(self,x,_original=original):
+            if x.shape[-2]<=chunk:return _original(x)
+            pieces=[checkpoint(_original,z,use_reentrant=False) for z in x.split(chunk,dim=-2)]
+            return torch.cat(pieces,dim=-2)
+        mlp.forward=types.MethodType(forward,mlp)
+    print('REAL_MLP_CHUNK',chunk,'layers',len(llm.model.layers),flush=True)
+
+def source_code(src,kind,threads=2,mode='serial',act=None,chunk=None):
+    act=os.environ.get('LAB_ACTIVATION_OFFLOAD')=='1' if act is None else act
+    chunk=int(os.environ.get('REAL_MLP_CHUNK','0')) if chunk is None else chunk
+    if chunk:
+        need(kind=='bf16','CHUNK_MASTER_NOT_ADMITTED')
+        src=lab.replace(src,'        # FSDP2: no large pinned host allocations','        from tianbao_post2516_real_lab import install_chunked_mlp\n        install_chunked_mlp(llm, '+str(chunk)+')\n        # FSDP2: no large pinned host allocations')
+    if act and kind=='master':
+        src=lab.replace(src,'            loss = model(ids, start)','            with torch.autograd.graph.save_on_cpu(pin_memory=False):\n                loss = model(ids, start)')
+    return ORIGINAL_SOURCE_CODE(src,kind,threads,mode)
+
+def audit_trial(d,s,rows):
+    start=START if s['kind']=='master' else 0;steps=list(range(start+1,start+s['steps']+1));master=s['kind']=='master';marker='LAB_MASTER_SUCCESS' if master else 'LAB_BF16_SUCCESS';by=[];losses=[];opts=[];native=[]
+    for r in (0,1):
+        events=audit.read_rank(d/f'events_rank{r}.jsonl',r)
+        marks=[x for x in events if x.get('event')==marker];need(len(marks)==1 and marks[0]['steps']==steps[-1] and marks[0]['checkpoint_saved'] is False,'SUCCESS_MARKER')
+        ll=audit.coverage(events,'lab_step',steps);by.append(ll)
+        need(all(x['tokens']==len(rows[2*i+r]['ids']) and math.isfinite(x['seconds']) and x['seconds']>0 for i,x in enumerate(ll)),'TOKEN_OR_TIMING_COVERAGE')
+        if master:
+            need(marks[0]['parameters']==N and marks[0]['original_model_modified'] is False,'MASTER_MARKER')
+            los=audit.coverage(events,'fixed_batch_loss',steps);losses.append([x['global_token_loss'] for x in los]);o=audit.coverage(events,'optimizer_step',steps);opts.append(o)
+            need(all(x['global_gradient_elements']==N and x['global_sampled_changed']>0 for x in o),'MASTER_UPDATE')
+            ma=audit.coverage(events,'master_state_audit_passed',steps);need(all(x['global_master_elements']==N and x['global_master_sampled_changed']>0 for x in ma),'MASTER_AUDIT')
+            ns=audit.coverage(events,'night_native',steps);native.append(ns);need(all(x['profile']['execution_mode']==s['mode'] and x['counters']=={'cpu':2551026176*x['step'],'cuda':1543571456*x['step']} for x in ns),'NATIVE_CONTRACT')
+        else:
+            o=audit.coverage(events,'lab_bf16_update',steps);opts.append(o);losses.append([x['loss'] for x in o]);need(all(x['gradient_elements']==N and x['changed']>0 for x in o),'BF16_UPDATE')
+    need(losses[0]==losses[1] and all(math.isfinite(x) for x in losses[0]),'LOSS_AGREEMENT')
+    if master:
+        decoder=json.JSONDecoder();configs=[]
+        for piece in (d/'worker.log').read_text(errors='replace').split('LAB_RESTORE_CONFIG ')[1:]:
+            try:cfg,_=decoder.raw_decode(piece.lstrip());configs.append(cfg)
+            except ValueError:pass
+        need(collections.Counter(x['rank'] for x in configs)=={0:1,1:1} and all(x['actual']['cpu_threads']==s['threads'] and x['actual']['execution_mode']==s['mode'] for x in configs),'RESTORE_CONFIG_COVERAGE')
+        save(d/'restore_config_verified.json',configs)
+    stats=[]
+    for i,step in enumerate(steps):
+        l=[x[i] for x in by];o=[x[i] for x in opts];sec=max(x['seconds'] for x in l);tokens=sum(x['tokens'] for x in l)
+        v=dict(step=step,seconds=sec,tokens=tokens,rank_tokens=[x['tokens'] for x in l],tok_s=tokens/sec,loss=losses[0][i],optimizer_seconds=max(x['optimizer_seconds'] for x in o),forward_backward_seconds=max(x['forward_backward_seconds'] for x in o),peak_allocated_gib=max(x['peak_allocated_gib'] for x in l),peak_reserved_gib=max(x['peak_reserved_gib'] for x in l))
+        if master:v['native_update_seconds']=max(x[i]['profile']['update_seconds'] for x in native)
+        stats.append(v)
+    stable=stats[1:] or stats
+    return dict(status='PASS',spec=s,steps=stats,steady_median_seconds=statistics.median(x['seconds'] for x in stable),steady_median_tok_s=statistics.median(x['tok_s'] for x in stable),physical_residency_proven=False,quality_improvement_proven=False)
+
+def train(d,manifest,kind,threads,mode,rows,cap,layers,act,chunk=0):
+    need(len(rows)>=2 and len(rows)%2==0 and all(len(x['ids'])<=cap for x in rows),'PLAN_ROWS');steps=len(rows)//2
+    for x in rows:check_row(x)
+    spec=dict(kind=kind,threads=threads,mode=mode,length=cap,gpu_layers=layers,steps=steps,source_step=START,synthetic=False,optimizer_reset=kind=='bf16',activation_offload=act,mlp_chunk=chunk,lr=1e-5,data_scopes=sorted({x['data_scope'] for x in rows}),actual_rank_lengths=[len(x['ids']) for x in rows],physical_residency_proven=False)
+    save(d/'spec.json',spec);save(d/'lab_plan.json',dict(rows=rows));save(d/'provenance.json',[dict(length=len(x['ids']),target=len(x['ids'])-x['start'],scope=x['data_scope'],components=x['components'],input_sha256=key(x)) for x in rows]);e=lab.env_for(d,manifest);e['LAB_ACTIVATION_OFFLOAD']='1' if act else '0';e['REAL_MLP_CHUNK']=str(chunk)
+    if kind=='bf16':e.pop('TT_RESUME');e['TT_OUT']=str(d);e['TT_PLAN']=str(d/'lab_plan.json')
+    cmd=[sys.executable,'-m','torch.distributed.run','--standalone','--nproc_per_node=2','--max_restarts=0',str(SELF),'--worker','--model',str(MODEL),'--steps',str(START+steps if kind=='master' else steps),'--length',str(cap),'--gpu-layers',str(layers),'--lr','1e-5']
+    sec=lab.run_jobs([(cmd,e,d/'worker.log')],d,2 if cap>=32768 else 1)
+    return dict(audit_trial(d,spec,rows),wall_seconds=sec)
+
+def infer(d,manifest,row,cap):
+    _,_,q,*_=lab.imports();ids=row['ids'][:row['start']];length=len(ids)+8;need(math.ceil(cap*.89)<=length<=cap,'PROMPT_LENGTH')
+    save(d/'ids.json',ids);save(d/'provenance.json',dict(scope=row['data_scope'],components=row['components'],prompt_length=len(ids),prompt_sha256=hashlib.sha256(json.dumps(ids,separators=(',',':')).encode()).hexdigest()))
+    e=lab.env_for(d,manifest);e['CUDA_VISIBLE_DEVICES']=','.join(q.UUIDS)
+    sec=lab.run_jobs([([sys.executable,'-u',str(SELF),'--infer-worker',str(d),str(length),'split'],e,d/'worker.log')],d,1)
+    rep=read(d/'report.json');need(rep['status']=='PASS' and rep['cache_length']==length,'KV_CONTRACT');return dict(rep,wall_seconds=sec)
+
+def main():
+    h,close,q,f,n,old,b6=lab.imports();need(os.environ.get('TT_ENV_LOADED')=='1' and __debug__,'ENV')
+    out=P(tempfile.mkdtemp(prefix='post2516_real_lab_',dir=JOB));log('REAL_LAB_DIR',out);results={};fatal=False
+    def state(status,active=None,**extra):save(out/'state.json',dict(status=status,active=active,production_promoted=False,results={k:v['status'] for k,v in results.items()},**extra))
+    def trial(name,fn):
+        nonlocal fatal
+        if fatal:return skip(name,'FATAL_STOP')
+        d=out/name;d.mkdir();state('RUNNING',name);log('START',name)
+        try:r=fn(d)
+        except Exception as e:
+            traceback.print_exc();err=str(e);r=dict(status='FAIL',error=err)
+            fatal=any(x in err for x in FATAL)
+            # Classify real OOM separately from guard exits and audit failures.
+            p=d/'worker.log'
+            if p.exists():
+                tail=p.read_text(errors='replace')[-32000:];r['cuda_oom']='torch.OutOfMemoryError' in tail or 'CUDA out of memory' in tail
+                if any(x in tail for x in ('CKPT_DATA_HASH','CKPT_CONTRACT','Host available RAM','GPU_MAX_OPERATING_TEMP','poisoned')):fatal=True
+        results[name]=r;save(d/'result.json',r);state('RUNNING');log('RESULT',name,r['status']);return r
+    def skip(name,why):
+        r=dict(status='SKIP',reason=why);results[name]=r;state('RUNNING');log('SKIP',name,why);return r
+    state('PREFLIGHT');integrity={};verified=False
+    with close.project_locks(),q.lock('.night_queue.lock'),q.lock('.tianbao_post2516_lab.lock'),q.lock('.tianbao_post2516_real_lab.lock'):
+        try:
+            lab.idle();h.verify();q.verify_scripts();q.verify_manifest(RUN);need(sha(RUN/'train_B.py')==lab.WORKER_SHA and sha(RUN/'plan.json')==lab.PLAN_SHA,'FROZEN_SOURCE')
+            official=read(CLOSE/'state.json');need(official['status']=='PASS' and official['final_step']==START and official['train_verified_success'] and P(official['model'])==MODEL,'OFFICIAL_NOT_PASS')
+            prior=read(BASE/'state.json');need(prior['status'] in ('PASS','COMPLETE_WITH_LIMITATIONS') and prior.get('active') is None,'PRIOR_LAB_NOT_TERMINAL')
+            model0=q.model_hashes(MODEL);need(model0['final_step']==START and P(model0['checkpoint'])==CK,'MODEL_BINDING');n.ck_meta(CK,RUN,START,full=True);ck0=sha(CK/'manifest.json');verified=True
+            manifest=read(RUN/'source_manifest.json');pool=corpus(out)
+            # No GPU runs on made-up token IDs. If near-cap rows cannot be built, skip.
+            rows32=select(pool,32768,6);rows40=select(pool,40960,2);rows16=select(pool,16384,2);rows4=select(pool,4096,6)
+            # Longest natural sample is reported separately from packed samples.
+            r32={}
+            if len(rows32)==6:
+                r32=trial('real32k_p10_act_3step',lambda d:train(d,manifest,'bf16',2,'serial',rows32,32768,10,True))
+            else:skip('real32k_p10_act_3step','INSUFFICIENT_DISTINCT_NEAR_CAP_ROWS')
+            # Validate nested chunking with a lower length and identical data before 40K.
+            if len(rows16)==2:
+                b=trial('real16k_p10_act_reference',lambda d:train(d,manifest,'bf16',2,'serial',rows16,16384,10,True))
+                c=trial('real16k_p10_act_chunk4096',lambda d:train(d,manifest,'bf16',2,'serial',rows16,16384,10,True,4096))
+                parity=(b['status']==c['status']=='PASS' and abs(b['steps'][0]['loss']-c['steps'][0]['loss'])<=max(.02,.01*abs(b['steps'][0]['loss'])))
+                save(out/'chunk_screen.json',dict(pass_loss_screen=parity,scope='LOSS_AND_FULL_GRADIENT_UPDATE_SCREEN_NOT_GRADIENT_EQUIVALENCE',reference=b.get('steps'),chunked=c.get('steps')))
+            else:parity=False;skip('chunk_screen','INSUFFICIENT_16K_ROWS')
+            if parity and len(rows32)==6 and r32.get('status')!='PASS' and not fatal:
+                trial('real32k_p06_act_chunk2048_3step',lambda d:train(d,manifest,'bf16',2,'serial',rows32,32768,6,True,2048))
+            if parity and len(rows40)==2:
+                for layers,chunk in ((10,4096),(6,2048),(0,2048)):
+                    r=trial(f'real40k_p{layers:02}_act_chunk{chunk}',lambda d,layers=layers,chunk=chunk:train(d,manifest,'bf16',2,'serial',rows40,40960,layers,True,chunk))
+                    if r['status']=='PASS' or fatal:break
+            else:skip('real40k_chunk','CHUNK_SCREEN_FAILED_OR_INSUFFICIENT_ROWS')
+            if len(rows16)==2:trial('real16k_master_p16_act',lambda d:train(d,manifest,'master',2,'serial',rows16,16384,16,True))
+            else:skip('real16k_master_p16_act','INSUFFICIENT_ROWS')
+            # Actual 4K workload, same source checkpoint and samples, no full thread sweep.
+            if len(rows4)==6:
+                for t,mode in ((2,'serial'),(12,'serial'),(12,'overlap')):
+                    trial(f'real4k_t{t:02}_{mode}',lambda d,t=t,mode=mode:train(d,manifest,'master',t,mode,rows4,4096,16,False))
+            else:skip('real4k_performance','INSUFFICIENT_ROWS')
+            for cap in (32768,40960):
+                rr=select(pool,cap-8,1)
+                if rr and len(rr[0]['ids'][:rr[0]['start']])+8>=math.ceil(cap*.89):trial(f'real_kv_split_{cap}',lambda d,cap=cap,row=rr[0]:infer(d,manifest,row,cap))
+                else:skip(f'real_kv_split_{cap}','INSUFFICIENT_REAL_PROMPT')
+            cmp=BASE/'eval_short_comparison.json'
+            if cmp.is_file():save(out/'prior_dp_comparison.json',read(cmp))
+        except BaseException as e:
+            traceback.print_exc();results['queue_error']=dict(status='FAIL',error=repr(e));fatal=True
+        finally:
+            state('VERIFYING');integrity=dict(preflight_verified=verified,manifest_unchanged=False,checkpoint_full_hash_verified=False,model_hash_verified=False)
+            if verified:
+                try:
+                    need(sha(CK/'manifest.json')==ck0,'OFFICIAL_MANIFEST_CHANGED');integrity['manifest_unchanged']=True;n.ck_meta(CK,RUN,START,full=True);integrity['checkpoint_full_hash_verified']=True;need(q.model_hashes(MODEL)==model0,'MODEL_REPORT_CHANGED');integrity['model_hash_verified']=True
+                except Exception as e:integrity['error']=repr(e);fatal=True
+            status='PASS' if verified and not fatal and results and all(v['status']=='PASS' for v in results.values()) else 'COMPLETE_WITH_LIMITATIONS'
+            if not all(integrity.get(k) for k in ('manifest_unchanged','checkpoint_full_hash_verified','model_hash_verified')):status='INTEGRITY_NOT_VERIFIED'
+            save(out/'summary.json',dict(status=status,official_integrity=integrity,production_promoted=False,results=results))
+            # Exclude raw prompts/IDs and mixed worker logs (may contain corpus text).
+            # Rank logs may contain input token hashes or identifiers: private evidence only.
+            bundle=out/'evidence.tar.gz';tmp=out/'evidence.tar.gz.tmp'
+            with tarfile.open(tmp,'w:gz') as tar:
+                tar.add(SELF,arcname=SELF.name)
+                for p in sorted(out.rglob('*')):
+                    if p.is_file() and not p.is_symlink() and (p.name in ('summary.json','spec.json','result.json','provenance.json','corpus_report.json','chunk_screen.json','prior_dp_comparison.json','restore_config_verified.json','report.json','resources.jsonl') or p.name.startswith('events_rank')):tar.add(p,arcname=str(p.relative_to(out)))
+            with tarfile.open(tmp,'r:gz') as tar:need(bool(tar.getmembers()),'ARCHIVE_EMPTY')
+            os.replace(tmp,bundle);state(status,evidence=str(bundle),evidence_sha256=sha(bundle),official_integrity=integrity);log('DONE',status,bundle)
+
+def self_test():
+    src=P(sys.argv[sys.argv.index('--source')+1]) if '--source' in sys.argv else RUN/'train_B.py';need(sha(src)==lab.WORKER_SHA,'FROZEN_SOURCE')
+    for k,t,m,act,ch in [('master',2,'serial',True,0),('master',12,'overlap',False,0),('bf16',2,'serial',True,0),('bf16',2,'serial',True,4096),('bf16',2,'serial',True,2048)]:source_code(src.read_text(),k,t,m,act,ch)
+    # Unit-test row selection only (no synthetic GPU workload).
+    rows=[dict(ids=list(range(i*10000,i*10000+100)),start=95,record_id=str(i)) for i in range(20)]
+    x=select(rows,400,3);need(len(x)==3 and all(len(y['ids'])==400 and y['start']==395 for y in x),'PACK_SELF_TEST');need(len({z['token_contract_sha256'] for y in x for z in y['components']})==12,'PACK_NO_REUSE')
+    need(select(rows,5000,1)==[],'NO_FAKE_PADDING');need(select(rows,100,2)[0]['data_scope']=='NATIVE_EXISTING_CORPUS','NATIVE_FIRST')
+    print('REAL_CORPUS_SOURCE_AND_SELECTION_SELF_TEST_PASS',flush=True)
+
+if __name__=='__main__':
+    if len(sys.argv)>1 and sys.argv[1]=='--worker':lab.source_code=source_code;lab.worker(sys.argv[2:])
+    elif len(sys.argv)>1 and sys.argv[1]=='--infer-worker':
+        d=P(sys.argv[2]);lab.infer_worker(str(d),int(sys.argv[3]),sys.argv[4]);r=read(d/'report.json');r['scope']='EXISTING_CORPUS_CACHE_CAPACITY_ONLY';save(d/'report.json',r)
+    elif '--self-test' in sys.argv:self_test()
+    elif '--status' in sys.argv:
+        paths=sorted(JOB.glob('post2516_real_lab_*'),key=lambda x:x.stat().st_mtime_ns)
+        if paths:print('REAL_LAB',paths[-1]);print(json.dumps(read(paths[-1]/'state.json'),indent=2,ensure_ascii=False))
+        else:print('NO_REAL_LAB')
+    else:
+        signal.signal(signal.SIGTERM,lambda *_:sys.exit(143));main()

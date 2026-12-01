@@ -1,0 +1,95 @@
+from master_adamw_heterogeneous import (
+    HeterogeneousMasterAdamW,
+)
+
+from validation_cuda_backend import (
+    NativeHybridValidationAdamW,
+)
+
+from validation_backend import BASELINE
+
+from batch_validation import batch_validation
+
+
+class BatchPreflightAdamW(
+    NativeHybridValidationAdamW
+):
+
+    def _finite(self, x, nonnegative=False):
+
+        # Failure replay uses the original checker.
+        if getattr(self, "_batch_replay", False):
+            return BASELINE(x, nonnegative)
+
+        queue = getattr(self, "_batch_queue", None)
+
+        if queue is not None:
+
+            queue.append((x, nonnegative))
+            return None
+
+        # Post-update audit remains unchanged.
+        return NativeHybridValidationAdamW._finite(
+            x, nonnegative
+        )
+
+    def _prepare(self):
+
+        assert getattr(
+            self, "_batch_queue", None
+        ) is None
+
+        assert not getattr(
+            self, "_batch_replay", False
+        )
+
+        self.last_batch = None
+        self._batch_queue = []
+
+        try:
+
+            # Preserve the original metadata checks,
+            # job ordering, counters and scalars.
+            result = super()._prepare()
+
+            checks = tuple(self._batch_queue)
+
+            self._batch_queue = None
+
+            stats = batch_validation(checks)
+
+            self.last_batch = {
+                **stats,
+                "checks": len(checks),
+            }
+
+            return result
+
+        except Exception:
+
+            # Metadata errors can occur after earlier
+            # deferred numerical checks.
+            #
+            # Replay the original read-only prepare
+            # method to preserve rejection order.
+
+            self._batch_queue = None
+            self._batch_replay = True
+
+            try:
+
+                HeterogeneousMasterAdamW._prepare(
+                    self
+                )
+
+            finally:
+
+                self._batch_replay = False
+
+            # If the reference did not reject,
+            # propagate the original backend failure.
+            raise
+
+        finally:
+
+            self._batch_queue = None

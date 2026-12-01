@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Resume same frozen branch; distinguish transient low driver memory from sustained pressure."""
+import inspect, json, math, os, subprocess, sys, time
+from pathlib import Path as P
+import tianbao_resume1900 as v
+import tianbao_morning_storage as m
+from tianbao_resume1900 import c,a,q,f,n,r,need,read,save,sha,log,ROOT,JOB,RUN
+import tonight_train_fix1 as old
+SELF=P(__file__).resolve()
+ORIG_SHA='ac8f3c5c4ee359ac15b3f994d8df10b0be8b33db2882d4af70a4fd67b4220cc0'
+FIN_SHA='47d115cf4de5866b2bfc0736acd873c894e6dcf34cee1f727115e9e29b1d21d2'
+FIX_SHA='cba741505b5694205a8c48efc8576b60553341f60d2e1ee62ea052e173498dc3'
+SOFT=1024; HARD=128; GRACE=120; TRIM_FREE=3072; G=2**30
+ORIGINAL_RUN_CHILD=f.run_child
+
+def verify():
+    for path,h in [(P(v.__file__),ORIG_SHA),(P(f.__file__),FIN_SHA),(P(old.__file__),FIX_SHA),(c.SELF,v.RECOVER_SHA)]:
+        need(sha(path)==h,'SOURCE_HASH '+str(path))
+
+def host_available():
+    return next(int(x.split()[1]) for x in P('/proc/meminfo').read_text().splitlines() if x.startswith('MemAvailable:'))/2**20
+
+class HeadroomGuard:
+    def __init__(self):self.low={}
+    def check(self,rows,now,mem):
+        need(len(rows)==2 and [x['uuid'] for x in rows]==q.UUIDS==old.EXPECTED_UUIDS,'GPU_IDENTITY')
+        need(math.isfinite(mem) and mem>=8,'HOST_AVAILABLE_RAM '+str(mem))
+        for row,cap in zip(rows,(220,200)):
+            need('RTX 3090' in row['name'] and abs(row['limit']-cap)<=1,'GPU_MODEL_OR_POWER_CAP')
+            need(all(math.isfinite(row[k]) for k in ('temp','limit','free','util')),'INVALID_GPU_TELEMETRY')
+            need(row['temp']<93,'GPU_MAX_OPERATING_TEMP '+str(row))
+            need(row['free']>=HARD,'GPU_FREE_MEMORY_HARD '+str(row))
+            u=row['uuid']
+            if row['free']>=SOFT:
+                if u in self.low:log('GPU_HEADROOM_RECOVERED '+str(row));del self.low[u]
+                continue
+            if u not in self.low:
+                self.low[u]=(now,1);log('GPU_HEADROOM_LOW_WARNING '+str(row))
+            else:
+                since,count=self.low[u];self.low[u]=(since,count+1)
+                need(not(now-since>=GRACE and count+1>=3),'GPU_FREE_MEMORY_PERSISTENT '+str(row))
+        return mem
+
+def run_child(cmd,env,logpath,hours,mode,resource=None):
+    if mode!='train':return ORIGINAL_RUN_CHILD(cmd,env,logpath,hours,mode,resource)
+    guard=HeadroomGuard()
+    log(f'GPU_GUARD_POLICY soft={SOFT}MiB grace={GRACE}s hard={HARD}MiB host=8GiB temp<93C')
+    with P(logpath).open('x') as stream:
+        proc=subprocess.Popen(cmd,env=env,cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,start_new_session=True)
+        start=time.monotonic();last=0;warn=0
+        try:
+            while proc.poll() is None:
+                now=time.monotonic();need(now-start<hours*3600,'STAGE_TIMEOUT')
+                rows=f.telemetry()
+                if proc.poll() is not None:break
+                now=time.monotonic();need(now-start<hours*3600,'STAGE_TIMEOUT')
+                mem=guard.check(rows,now,host_available())
+                if max(x['temp'] for x in rows)>=85 and now-warn>=60:log('GPU_HIGH_TEMP_WARNING '+str(rows));warn=now
+                if resource and (now-last>=10 or any(x['free']<SOFT for x in rows)):
+                    with P(resource).open('a') as fp:fp.write(json.dumps(dict(time=time.time(),gpu=rows,host_available_gib=mem,low_gpu_seconds={k:round(now-z[0],3) for k,z in guard.low.items()}))+'\n')
+                    last=now
+                time.sleep(2)
+            need(proc.returncode==0,'CHILD_FAILED '+str(proc.returncode)+' '+str(logpath))
+        finally:q.terminate(proc)
+
+def trim_for_next(plan,step,device):
+    # Only run at a completed step boundary or after verified restore, not inside forward/backward.
+    if step>=len(plan['rows'])//2 or max(len(x['ids']) for x in plan['rows'][2*step:2*step+2])<=4096:return
+    import torch
+    free0=torch.cuda.mem_get_info(device)[0];allocated=torch.cuda.memory_allocated(device);reserved=torch.cuda.memory_reserved(device)
+    if free0>=TRIM_FREE*2**20 and reserved-allocated<2*G:return
+    torch.cuda.synchronize(device);torch.cuda.empty_cache();torch.cuda.synchronize(device)
+    print(json.dumps(dict(event='gpu_boundary_cache_trim',rank=torch.distributed.get_rank(),completed_step=step,next_step=step+1,free_before_mib=round(free0/2**20,2),free_after_mib=round(torch.cuda.mem_get_info(device)[0]/2**20,2),allocated_mib=round(allocated/2**20,2),reserved_before_mib=round(reserved/2**20,2),reserved_after_mib=round(torch.cuda.memory_reserved(device)/2**20,2))),flush=True)
+
+def worker_code():
+    src=inspect.getsource(m.worker)
+    src=r.replace_once(src,"plan['rows'][:len(previous['rows'])]==previous['rows']","plan['rows'][:2*start]==previous['rows'][:2*start]")
+    src=r.replace_once(src,"sha(run/'train_B.py')==sha(ORIGINAL/'train_B.py')","(run/'train_B.py').read_text()==derive_worker((ORIGINAL/'train_B.py').read_text())")
+    src=r.replace_once(src,"old.collective(marker,'MORNING_RESTORE_MARKER');return step","old.collective(marker,'MORNING_RESTORE_MARKER');trim_for_next(plan,step,device);return step")
+    src=r.replace_once(src,"        if step not in plan['checkpoint_steps']:return","        trim_for_next(plan,step,device)\n        if step not in plan['checkpoint_steps']:return")
+    return compile(src,'<headroom-worker-wrapper>','exec')
+
+def worker():
+    run=P(os.environ['TT_OUT']);plan=read(run/'plan.json');origin=P(plan['resume_origin']);source=P(os.environ['TT_RESUME'])
+    need(run==RUN and source.parent==run and source==run/f"ckpt_{int(os.environ['TB_AFTER_START']):06d}",'IN_PLACE_ONLY')
+    need(sha(run/'train_B.py')==v.WORKER_SHA and sha(run/'plan.json')==v.PLAN_SHA,'FROZEN_SOURCE')
+    scope=dict(vars(m),ORIGINAL=origin,derive_worker=c.derive_worker,archive_external=c.retire_predecessor,trim_for_next=trim_for_next)
+    exec(worker_code(),scope);scope['worker']()
+
+def supervisor_scope():
+    scope=dict(vars(v),SELF=SELF)
+    src=r.replace_once(inspect.getsource(v.build_train),'__file__=str(c.SELF)','__file__=str(SELF)')
+    exec(compile(src,'<headroom-train-builder>','exec'),scope)
+    src=r.replace_once(inspect.getsource(v.assert_idle),"'tianbao_resume1900.py',","'tianbao_resume1900.py','tianbao_resume1900_headroom.py',")
+    exec(compile(src,'<headroom-idle>','exec'),scope)
+    src=r.replace_once(inspect.getsource(v.status),"'resume1900_control_*'","'resume1900_headroom_control_*'")
+    exec(compile(src,'<headroom-status>','exec'),scope)
+    src=r.replace_once(inspect.getsource(v.main),"prefix='resume1900_control_'","prefix='resume1900_headroom_control_'")
+    src=r.replace_once(src,"update();log('CONTROL '+str(ctl))","update(runtime_supervisor_sha256=sha(SELF),gpu_guard=dict(soft_mib=1024,grace_seconds=120,hard_mib=128),boundary_cache_trim=True);log('CONTROL '+str(ctl))")
+    # Report supervisory errors explicitly, not only the worker log (which may just show SIGTERM).
+    src=r.replace_once(src,"failure_kind='NONE' if report['status']=='PASS' else c.failure_kind(RUN)","failure_kind='NONE' if report['status']=='PASS' else classify(report),last_error=report.get('error')")
+    scope['classify']=classify
+    exec(compile(src,'<headroom-main>','exec'),scope)
+    return scope
+
+def classify(report):
+    err=str(report.get('error',''))
+    for key in ('GPU_FREE_MEMORY_HARD','GPU_FREE_MEMORY_PERSISTENT','GPU_MAX_OPERATING_TEMP','HOST_AVAILABLE_RAM','STAGE_TIMEOUT'):
+        if key in err:return key
+    return c.failure_kind(RUN)
+
+def self_test():
+    verify();worker_code();scope=supervisor_scope();scope['build_train'](ROOT);scope['build_export']()
+    rows=[dict(index=i,uuid=u,name='NVIDIA GeForce RTX 3090',temp=79.,limit=cap,free=2000.,util=52.) for i,(u,cap) in enumerate(zip(q.UUIDS,(220,200)))]
+    g=HeadroomGuard();g.check(rows,0,18);rows[1]['free']=481;g.check(rows,1,18);g.check(rows,119,18);rows[1]['free']=2048;g.check(rows,120,18)
+    rows[1]['free']=481;g.check(rows,121,18);g.check(rows,180,18)
+    try:g.check(rows,241,18)
+    except RuntimeError as e:need('GPU_FREE_MEMORY_PERSISTENT' in str(e),'TEST_PERSISTENT')
+    else:raise AssertionError('MISSING_PERSISTENT_STOP')
+    for field,value,host,expected in [('free',127,18,'GPU_FREE_MEMORY_HARD'),('temp',93,18,'GPU_MAX_OPERATING_TEMP'),('free',2048,7,'HOST_AVAILABLE_RAM')]:
+        rr=[dict(x,free=2048,temp=79) for x in rows];rr[1][field]=value
+        try:HeadroomGuard().check(rr,0,host)
+        except RuntimeError as e:need(expected in str(e),'TEST_'+expected)
+        else:raise AssertionError('MISSING_'+expected)
+    print('HEADROOM_SOURCE_AND_GUARD_SELF_TEST_PASS',flush=True)
+
+if __name__=='__main__':
+    verify()
+    if len(sys.argv)>1 and sys.argv[1]=='--worker':worker()
+    elif '--self-test' in sys.argv:self_test()
+    else:
+        f.run_child=run_child
+        raise SystemExit(supervisor_scope()['main']())

@@ -1,0 +1,21 @@
+Non-Commercial Research and Portfolio License (LicenseRef-NC-Research-1.0)
+
+Copyright (c) 2026 zhuzhule2331
+
+Permission is granted to view, copy, modify, and use the author's original code
+and documentation in this repository for non-commercial learning, academic
+research, technical discussion, and portfolio demonstration.
+
+Commercial use of the author's original materials is not permitted without
+prior written authorization from the copyright holder.
+
+This license applies only to original materials authored by the repository
+owner. Third-party components, libraries, models, datasets, tools, and
+specifications remain subject to their own licenses and terms. Nothing in this
+license grants rights to third-party materials or restricts rights that
+third-party licenses already grant.
+
+The historical source references are provided for evidence and study. They are
+not a production training engine; no warranty of fitness, reproducibility, or
+model quality is provided. Model weights, corpora, checkpoints, private logs and
+native binaries are not distributed under this license.

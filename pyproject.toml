@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tianbao-heterotrain"
+version = "0.1.0"
+description = "CPU-only evidence and capacity tools for the TianBao HeteroTrain research archive"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "LicenseRef-NC-Research-1.0"}
+authors = [{name = "zhuzhule2331"}]
+dependencies = []
+
+[project.scripts]
+heterotrain = "tianbao_heterotrain.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tianbao_heterotrain = []

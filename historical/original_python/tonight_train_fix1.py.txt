@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Real text-only SFT pilot on hash-pinned G9de B. New checkpoint format, no production promotion."""
+import argparse, hashlib, json, os, pathlib, shutil, subprocess, sys, time, tempfile, signal, fcntl, traceback
+P=pathlib.Path; GIB=2**30; PARAMS=8189195264; CHUNK=2**20
+BASE='v5_4g9de_20261128_134847_DzNU'; B4='g10b4_shadow_contract__ifofvop'
+MODEL=P('/home/example-user/models/MiniCPM-o-4_5')
+
+def need(ok,msg):
+    if not ok: raise RuntimeError(msg)
+def digest(p):
+    h=hashlib.sha256()
+    with P(p).open('rb') as f:
+        for b in iter(lambda:f.read(8*2**20),b''): h.update(b)
+    return h.hexdigest()
+def read(p): return json.loads(P(p).read_text())
+def fsdir(p):
+    fd=os.open(p,os.O_RDONLY|os.O_DIRECTORY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+def save(p,obj):
+    p=P(p); tmp=p.with_name(p.name+'.tmp')
+    with tmp.open('x') as f:
+        json.dump(obj,f,ensure_ascii=False,allow_nan=False); f.write('\n'); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,p);fsdir(p.parent)
+def patch(src):
+    def sub(a,b):
+        nonlocal src
+        need(src.count(a)==1,'PATCH_ANCHOR '+a[:100]);src=src.replace(a,b,1)
+    sub('import gc\n','import gc\nimport tonight_train_fix1 as _tt\n')
+    sub('assert 1 <= args.steps <= 4','assert 1 <= args.steps <= 10000')
+    sub('        host_guard(75)\n','        host_guard(75)\n        emit("nccl_first_collective_pass")\n')
+    start=src.index('        examples = ['); end=src.index('            if step == 0:',start)
+    src=src[:start]+'''        _plan = _tt.read(os.environ["TT_PLAN"])
+        _start = _tt.restore_if_requested(model, optimizer, device)
+        def sample(index):
+            row = _plan["rows"][2*step+rank]
+            return torch.tensor([row["ids"]],device=device,dtype=torch.long), row["start"]
+        for step in range(_start,args.steps):
+'''+src[end:]
+    sub('            emit("step_cleanup", step=step+1, **host_mem())','''            emit("step_cleanup", step=step+1, **host_mem())
+            _tt.checkpoint_if_due(model, optimizer, device, step+1, args.steps)
+''')
+    sub('checkpoint_saved=False,','checkpoint_saved=True,')
+    compile(src,'<tonight-B>','exec');return src
+
+def rows_from_data(path):
+    if path.suffix.lower()=='.jsonl':
+        with path.open() as f:
+            for line in f:
+                if line.strip(): yield json.loads(line)
+    elif path.suffix.lower()=='.json':
+        rows=read(path);need(isinstance(rows,list),'JSON_MUST_BE_ARRAY');yield from rows
+    else: raise RuntimeError('REQUIRE_JSON_OR_JSONL')
+
+def plan_data(data,model,steps,length,max_target,out):
+    from transformers import AutoTokenizer
+    tok=AutoTokenizer.from_pretrained(str(model),trust_remote_code=True,local_files_only=True)
+    selected=[]; rejected={}; scanned=0
+    before=digest(data)
+    def reject(reason): rejected[reason]=rejected.get(reason,0)+1
+    for row in rows_from_data(data):
+        scanned+=1
+        if not isinstance(row,dict): reject('not_object');continue
+        msgs=row.get('messages')
+        if not isinstance(msgs,list) or len(msgs)<2 or not all(isinstance(m,dict) and m.get('role') in ('system','user','assistant') and isinstance(m.get('content'),str) and m['content'].strip() for m in msgs): reject('not_text_messages');continue
+        if [m['role'] for m in msgs] not in (['user','assistant'],['system','user','assistant']): reject('not_single_target');continue
+        if any(k in row and row[k] for k in ('image','images','audio','audios','video','videos')): reject('multimodal');continue
+        try:
+            prefix=tok.apply_chat_template(msgs[:-1],tokenize=True,add_generation_prompt=True,enable_thinking=False)
+            ids=tok.apply_chat_template(msgs,tokenize=True,add_generation_prompt=False,enable_thinking=False)
+            if not isinstance(ids,list) or not isinstance(prefix,list) or ids[:len(prefix)]!=prefix: reject('prefix_mismatch');continue
+        except Exception: reject('template_error');continue
+        n=len(ids)-len(prefix)
+        if not (1<=len(prefix)<len(ids)<=length and 1<=n<=max_target): reject('length_or_target');continue
+        selected.append(dict(ids=ids,start=len(prefix),source_row=scanned))
+        if len(selected)==2*steps: break
+    need(digest(data)==before,'DATA_CHANGED')
+    print('DATA_SELECTION',json.dumps(dict(scanned=scanned,accepted=len(selected),rejected=rejected),ensure_ascii=False),flush=True)
+    need(len(selected)==2*steps,'INSUFFICIENT_ELIGIBLE_ROWS: no repeat or synthetic padding')
+    plan=dict(data_sha256=before,data_path=str(data),length=length,max_target=max_target,rows=selected,scanned=scanned,rejected=rejected)
+    save(out,plan)
+
+def collective(fn,stage):
+    from master_adamw_heterogeneous_v2 import collective_error
+    error=None; result=None
+    try: result=fn()
+    except Exception as e: error=e
+    collective_error(error,stage)
+    return result
+
+def layout(model,opt):
+    from master_adamw_heterogeneous_v2 import describe,config
+    named,meta,groups=describe(model,opt)
+    return named,dict(metadata=meta,groups=groups,config=config(opt))
+
+def cpu_bytes(x):
+    import torch
+    return x.detach().to('cpu').contiguous().view(torch.uint8).numpy().tobytes()
+
+def checkpoint_if_due(model,opt,device,step,total):
+    import torch, torch.distributed as dist
+    interval=int(os.environ['TT_INTERVAL']); rank=dist.get_rank()
+    if step!=1 and step!=total and step%interval: return
+    root=P(os.environ['TT_OUT']); ck=root/f'ckpt_{step:06d}'
+    def create():
+        if rank==0:
+            need(shutil.disk_usage(root).free >= int(PARAMS*10+4*GIB),'CHECKPOINT_DISK_HEADROOM')
+            ck.mkdir();fsdir(root)
+    collective(create,'CKPT_CREATE')
+    def write():
+        need(not opt.poisoned,'POISONED');torch.cuda.synchronize(device)
+        named,contract=layout(model,opt); h=hashlib.sha256(); entries=[]; path=ck/f'rank{rank}.bin'
+        with path.open('xb') as f:
+            for name,p in named.items():
+                w=p.to_local();s=opt.state[p];need(s['step']==step,'STEP_MISMATCH')
+                for key,x in [('weight',w),('master',s['master']),('exp_avg',s['exp_avg']),('exp_avg_sq',s['exp_avg_sq'])]:
+                    need(x.is_contiguous(),'CKPT_LAYOUT');off=f.tell()
+                    for part in x.detach().view(-1).split(CHUNK):
+                        b=cpu_bytes(part);f.write(b);h.update(b)
+                    entries.append(dict(name=name,key=key,offset=off,size=f.tell()-off,shape=list(x.shape),dtype=str(x.dtype)))
+            f.flush();os.fsync(f.fileno())
+        need(path.stat().st_size==PARAMS//2*10,'CKPT_SIZE')
+        need(digest(path)==h.hexdigest(),'CKPT_READBACK_HASH')
+        meta=dict(rank=rank,world=2,step=step,contract=contract,entries=entries,counters=opt.sr_counters.copy(),cpu_rng=torch.get_rng_state().tolist(),cuda_rng=torch.cuda.get_rng_state(device).tolist(),size=path.stat().st_size,sha256=h.hexdigest())
+        save(ck/f'rank{rank}.json',meta)
+    collective(write,'CKPT_WRITE')
+    def commit():
+        if rank==0:
+            metas=[read(ck/f'rank{r}.json') for r in (0,1)]
+            need(all(m['rank']==r and m['step']==step for r,m in enumerate(metas)),'CKPT_RANK_META')
+            save(ck/'manifest.json',dict(format='TT_RAW_V1',complete=True,step=step,world=2,plan_sha256=digest(os.environ['TT_PLAN']),source_sha256=digest(root/'train_B.py'),files=[dict(rank=r,metadata_sha256=digest(ck/f'rank{r}.json'),sha256=m['sha256'],size=m['size']) for r,m in enumerate(metas)]))
+            print('CHECKPOINT_COMMITTED',ck,flush=True)
+    collective(commit,'CKPT_COMMIT')
+
+def restore_if_requested(model,opt,device):
+    import torch, torch.distributed as dist
+    from master_adamw_heterogeneous_v2 import tensor_finite
+    source=os.environ.get('TT_RESUME','')
+    if not source:return 0
+    ck=P(source); rank=dist.get_rank(); named,contract=layout(model,opt)
+    def validate():
+        m=read(ck/'manifest.json');need(m['complete'] is True and m['format']=='TT_RAW_V1' and m['world']==2,'CKPT_MANIFEST')
+        need(m['plan_sha256']==digest(os.environ['TT_PLAN']) and m['source_sha256']==digest(P(os.environ['TT_OUT'])/'train_B.py'),'CKPT_PLAN_OR_SOURCE')
+        need([x['rank'] for x in m['files']]==[0,1],'CKPT_FILES')
+        e=m['files'][rank];p=ck/f'rank{rank}.bin'; meta=read(ck/f'rank{rank}.json')
+        need(digest(ck/f'rank{rank}.json')==e['metadata_sha256'],'CKPT_METADATA_HASH')
+        need(meta['rank']==rank and meta['world']==2 and meta['step']==m['step'] and meta['contract']==contract,'CKPT_CONTRACT')
+        need(p.stat().st_size==e['size']==meta['size'] and digest(p)==e['sha256']==meta['sha256'],'CKPT_DATA_HASH')
+        expected=[];off=0;counts={'cpu':0,'cuda':0}
+        for name,param in named.items():
+            w=param.to_local();counts[w.device.type]+=w.numel()
+            for key in ('weight','master','exp_avg','exp_avg_sq'):
+                size=w.numel()*(4 if key=='master' else 2);expected.append(dict(name=name,key=key,offset=off,size=size,shape=list(w.shape),dtype='torch.float32' if key=='master' else 'torch.bfloat16'));off+=size
+        need(meta['entries']==expected and off==meta['size'],'CKPT_ENTRIES')
+        need(meta['counters']=={k:v*m['step'] for k,v in counts.items()},'CKPT_COUNTERS')
+        return meta
+    meta=collective(validate,'CKPT_VALIDATE')
+    def restore():
+        with (ck/f'rank{rank}.bin').open('rb') as f, torch.no_grad():
+            for e in meta['entries']:
+                p=named[e['name']];w=p.to_local();key=e['key'];dtype=torch.float32 if key=='master' else torch.bfloat16
+                if key=='weight': x=w;opt.state[p]={'step':meta['step']}
+                else:
+                    x=torch.empty(w.shape,dtype=dtype,device='cpu' if key=='master' else w.device);opt.state[p][key]=x
+                flat=x.view(-1);f.seek(e['offset']);size=x.element_size()
+                for part in flat.split(CHUNK):
+                    if not part.numel():continue
+                    b=bytearray(f.read(part.numel()*size));need(len(b)==part.numel()*size,'CKPT_SHORT_READ')
+                    part.copy_(torch.frombuffer(b,dtype=dtype));need(cpu_bytes(part)==b,'CKPT_RESTORE_READBACK')
+                if key=='weight':torch.autograd.graph.increment_version(p)
+            from master_audit_backend import optimized_audit
+            for p in named.values():
+                w=p.to_local();s=opt.state[p];opt._validate_state(w,s);optimized_audit(w,s['master'],s['exp_avg'],s['exp_avg_sq'])
+            opt.sr_counters=meta['counters'];opt.night_step=meta['step'];opt.zero_grad(set_to_none=True)
+            torch.set_rng_state(torch.tensor(meta['cpu_rng'],dtype=torch.uint8));torch.cuda.set_rng_state(torch.tensor(meta['cuda_rng'],dtype=torch.uint8),device);torch.cuda.synchronize(device)
+    try:collective(restore,'CKPT_RESTORE')
+    except Exception:opt.poisoned=True;raise
+    print('CHECKPOINT_RESTORED',rank,meta['step'],flush=True);return meta['step']
+
+EXPECTED_UUIDS=['GPU-00000000-0000-0000-0000-000000000000','GPU-00000000-0000-0000-0000-000000000000']
+
+def training_guard(rows,initial,uuids,mem=None):
+    # GPU max operating temperature is 93 C on these two cards. Do not
+    # mistake a 70/80 C microbenchmark limit for a long-run cutoff.
+    import math
+    need(len(rows)==2 and [r['uuid'] for r in rows]==list(uuids)==EXPECTED_UUIDS,'GPU_IDENTITY')
+    for r,cap in zip(rows,(220,200)):
+        need('RTX 3090' in r['name'] and abs(r['limit']-cap)<=1,'GPU_MODEL_OR_POWER_CAP')
+        need(all(math.isfinite(r[k]) for k in ('temp','limit','free','util')),'INVALID_GPU_TELEMETRY')
+        need(r['temp']<93,'GPU_MAX_OPERATING_TEMP '+str(r))
+        need(r['free'] >= (4096 if initial else 1024),'GPU_FREE_MEMORY '+str(r))
+        if initial: need(r['util']<=10,'GPU_BUSY '+str(r))
+    if mem is None:
+        mem=next(int(x.split()[1]) for x in P('/proc/meminfo').read_text().splitlines() if x.startswith('MemAvailable:'))/2**20
+    need(math.isfinite(mem) and mem>=8,'HOST_AVAILABLE_RAM '+str(mem))
+    return mem
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('root',type=P);ap.add_argument('--data',type=P,required=True);ap.add_argument('--steps',type=int,default=30);ap.add_argument('--length',type=int,default=2048);ap.add_argument('--max-target',type=int,default=64);ap.add_argument('--interval',type=int,default=30);ap.add_argument('--lr',type=float,default=1e-5);ap.add_argument('--model',type=P,default=MODEL);a=ap.parse_args()
+    root=a.root.resolve();need(P(__file__).resolve().parent==root,'PLACE_SCRIPT_IN_PROJECT_ROOT');runs=root/'runs/master_adamw';out=P(tempfile.mkdtemp(prefix='tonight_real_sft_',dir=runs));print('RUN_DIR=',out,flush=True)
+    def interrupted(sig,frame): raise InterruptedError(f'SIGNAL_{sig}')
+    signal.signal(signal.SIGTERM,interrupted);signal.signal(signal.SIGINT,interrupted)
+    proc=None;report=dict(status='FAIL',production_promoted=False,scope='REAL_TEXT_LANGUAGE_BACKBONE_PILOT',checkpoint_restore_tested=False)
+    try:
+        need(__debug__ and 2<=a.steps<=10000 and 64<=a.length<=2048 and 1<=a.max_target<=64 and a.interval>=1 and 0<a.lr<=1e-3,'ARGS')
+        need(a.data.is_file(),'DATA_NOT_FOUND');need(a.model.is_dir(),'MODEL_NOT_FOUND')
+        need(os.environ.get('TT_ENV_LOADED')=='1','SOURCE_ENV_DUAL3090_FIRST')
+        need((root/'env_dual3090.sh').is_file(),'ENV_DUAL3090_MISSING')
+        checkpoint_steps={1,a.steps,*range(a.interval,a.steps+1,a.interval)}
+        needed=len(checkpoint_steps)*PARAMS*10+8*GIB
+        print('CHECKPOINT_PLAN',sorted(checkpoint_steps),'REQUIRED_FREE_GiB',round(needed/GIB,2),flush=True)
+        need(shutil.disk_usage(out).free>=needed,'DISK_NEEDS_PLANNED_CHECKPOINTS')
+        need(digest(root/'g10b6_real_preflight_shadow_cpu.py')=='7b67a22f867bfded2490da12c9a5670b35c8e1d29c3972ce0cadcb656be6bd00','B6_SCRIPT_HASH')
+        need(digest(root/'g10c1_master_audit_batch.py')=='70565de439e026c5ac38ff6765d9707e668dfa591697611548b4725bea35bb1a','C1_SCRIPT_HASH')
+        import g10b6_real_preflight_shadow_cpu as b6
+        import g10c1_master_audit_batch as c1
+        evidence=read(runs/B4/'report.json');verified=dict(evidence['current_source_sha256']);base=runs/BASE;verified[str(base/'g8_map.py')]='3a9afef37eff24b86e425a06705ab86c94cf7e29b71a5da10d48497191726117'
+        verified[str(a.model/'config.json')]='b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d'
+        for k,(n,h) in b6.LIBHASH.items():verified[str(runs/b6.DIRS[k]/n)]=h
+        def lib(name,h):
+            paths=[root/name]+list(runs.glob('*/'+name));p=next((p.resolve() for p in paths if p.is_file() and digest(p)==h),None);need(p is not None,'LIB_NOT_FOUND '+name);verified[str(p)]=h;return str(p)
+        k4=lib('libsr_adamw_cpu_k4a.so',b6.K4HASH);k62=lib('libsr_adamw_cuda_k6_2.so','223dba35594d7f88ecb3a14692b13f1974d3a0d421dce5a3773c9b9872b93236')
+        verified[str(base/'perf_B.py')]='dc3e96c446fca3325d862929ba1d5d0be990e4a23020a805909e129d9d7b9b19'
+        for p,h in verified.items():need(digest(p)==h,'HASH_MISMATCH '+p)
+        save(out/'source_manifest.json',verified)
+        (out/'train_B.py').write_text(patch((base/'perf_B.py').read_text()))
+        plan_data(a.data.resolve(),a.model.resolve(),a.steps,a.length,a.max_target,out/'plan.json')
+        lock=(runs/'.night_queue.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        snap=c1.gpu_snapshot();uuids=[r['uuid'] for r in snap];env=dict(os.environ,CUDA_VISIBLE_DEVICES=','.join(uuids),CUBLAS_WORKSPACE_CONFIG=':4096:8',NCCL_P2P_DISABLE='1',NCCL_SHM_DISABLE='0',NCCL_IB_DISABLE='1',NCCL_CUMEM_ENABLE='0',NCCL_CUMEM_HOST_ENABLE='0',NCCL_DEBUG='INFO',NCCL_DEBUG_SUBSYS='INIT,ENV,GRAPH,NET',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',NIGHT_ARM='B',NIGHT_TRIAL=str(out),K4A_LIB=k4,K62_LIB=k62,TT_OUT=str(out),TT_PLAN=str(out/'plan.json'),TT_INTERVAL=str(a.interval),PYTHONDONTWRITEBYTECODE='1',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+        env.pop('PYTHONOPTIMIZE',None)
+        env.setdefault('NCCL_NET','Socket')
+        env.setdefault('NCCL_MIN_NCHANNELS','4')
+        env.setdefault('NCCL_MAX_NCHANNELS','4')
+        env.setdefault('NCCL_BUFFSIZE','8388608')
+        env.pop('NCCL_DEBUG_FILE',None)
+        launch_env={k:v for k,v in env.items() if k.startswith('NCCL_') or k in ('CUDA_VISIBLE_DEVICES','CUBLAS_WORKSPACE_CONFIG','TORCH_NCCL_ASYNC_ERROR_HANDLING')}
+        save(out/'communication_env.json',launch_env)
+        print('COMMUNICATION_ENV',json.dumps(launch_env,sort_keys=True),flush=True)
+        for k,v in b6.DIRS.items():env[k]=str(runs/v)
+        env['PYTHONPATH']=os.pathsep.join([str(root),str(base)]+[str(runs/v) for v in b6.DIRS.values()]);env['V54E2B1_RUN_DIR']=str(out)
+        verified[str(out/'train_B.py')]=digest(out/'train_B.py');verified[str(out/'plan.json')]=digest(out/'plan.json');verified[str(P(__file__).resolve())]=digest(__file__)
+        verified[str(root/'env_dual3090.sh')]=digest(root/'env_dual3090.sh')
+        verified[str(out/'communication_env.json')]=digest(out/'communication_env.json')
+        save(out/'source_manifest.json',verified)
+        def run(label,steps,resume=''):
+            nonlocal proc
+            need(all(digest(p)==h for p,h in verified.items()),'SOURCE_CHANGED_BEFORE_LAUNCH')
+            env['TT_RESUME']=resume
+            phase_dir=out/label;phase_dir.mkdir();env['NIGHT_TRIAL']=str(phase_dir)
+            s=c1.gpu_snapshot();mem=training_guard(s,True,uuids);need(mem>=75 and all(r['free']>=20480 for r in s),'STARTUP_FULL_MODEL_HEADROOM')
+            cmd=[sys.executable,'-m','torch.distributed.run','--standalone','--nproc_per_node=2','--max_restarts=0',str(out/'train_B.py'),'--model',str(a.model.resolve()),'--steps',str(steps),'--length',str(a.length),'--gpu-layers','16','--lr',str(a.lr)]
+            print('START',label,flush=True)
+            with (out/f'{label}.log').open('x') as log,(out/'resources.jsonl').open('a') as resources:
+                proc=subprocess.Popen(cmd,env=env,cwd=root,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                t=time.monotonic();last_warn=0.0
+                while proc.poll() is None:
+                    s=c1.gpu_snapshot();resources.write(json.dumps(dict(phase=label,time=time.time(),gpu=s))+'\n');resources.flush();training_guard(s,False,uuids)
+                    now=time.monotonic()
+                    if max(r['temp'] for r in s)>=85 and (not last_warn or now-last_warn>=60):
+                        print('GPU_HIGH_TEMP_WARNING',json.dumps(s),flush=True);last_warn=now
+                    need(now-t<12*3600,'TIMEOUT');time.sleep(2)
+                need(proc.returncode==0,'WORKER_FAILED '+label+' '+str(proc.returncode));proc=None
+            ck=out/f'ckpt_{steps:06d}';need(read(ck/'manifest.json')['complete'] is True,'NO_FINAL_CHECKPOINT')
+        run('first_step',1)
+        report['first_checkpoint']=str(out/'ckpt_000001');save(out/'first_step_pass.json',report|{'status':'PASS'})
+        # The old process is gone; wait for resource headroom under long-run guard.
+        until=time.monotonic()+900
+        while True:
+            try:
+                s=c1.gpu_snapshot();mem=training_guard(s,True,uuids);need(mem>=75 and all(r['free']>=20480 for r in s),'HEADROOM');break
+            except RuntimeError:
+                need(time.monotonic()<until,'RESTART_COOLDOWN_TIMEOUT');time.sleep(5)
+        run('continued',a.steps,str(out/'ckpt_000001'))
+        log=(out/'continued.log').read_text(errors='replace');need(all(f'CHECKPOINT_RESTORED {r} 1' in log for r in (0,1)),'RESTORE_MARKERS')
+        need(all(digest(p)==h for p,h in verified.items()),'SOURCE_CHANGED')
+        report.update(status='PASS',checkpoint_restore_tested=True,steps=a.steps,final_checkpoint=str(out/f'ckpt_{a.steps:06d}'))
+    except BaseException as e:
+        report['error']=repr(e);traceback.print_exc()
+        if proc is not None and proc.poll() is None:
+            try:os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+            except ProcessLookupError:pass
+    finally:
+        save(out/'report.json',report);print('REPORT=',out/'report.json',json.dumps(report),flush=True)
+    return 0 if report['status']=='PASS' else 1
+if __name__=='__main__':sys.exit(main())

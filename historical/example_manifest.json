@@ -1,0 +1,22 @@
+{
+  "format": "TT_RAW_V1",
+  "complete": true,
+  "step": 2516,
+  "world": 2,
+  "plan_sha256": "d0620a967525077f30024b605b324bbec7745e02acb57c2ab54e8eea9a6f0cb0",
+  "source_sha256": "f6933ac6ac38ef6b2fc579749dd0ee810947487edc128a59137cb49cff02ad3c",
+  "files": [
+    {
+      "rank": 0,
+      "size": 40945976320,
+      "sha256": "8964302239d67e6acb4e79a4917845a5acc583bc86c7358340ef77fe18d8f652",
+      "metadata_sha256": "4165c6d312e64cff2feae5dfe0187b2fe90293cc3f051e0daf52532a3754b0c3"
+    },
+    {
+      "rank": 1,
+      "size": 40945976320,
+      "sha256": "088d931dc7235c7227fa17e05f274f3c3520eb87afa8b901cb84cc80d23dcb9d",
+      "metadata_sha256": "1dcabf9d153eb63a3b8541a2061c8566ae19467f2aa41d6e4ad31c3486d3de66"
+    }
+  ]
+}

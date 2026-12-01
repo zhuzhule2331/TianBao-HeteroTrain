@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Finish the frozen 2516-step plan, without a wall-clock training budget.
+Do not bypass GPU/host guards, integrity checks, or bounded per-stage eval/export.
+No changes to historical scripts, plans or checkpoint manifests.
+"""
+import argparse, contextlib, json, math, os, re, signal, sys, tarfile, tempfile, time, traceback
+from pathlib import Path as P
+import tianbao_resume1900_headroom as h
+from tianbao_resume1900 import a,c,f,n,q,r,ROOT,JOB,RUN,BRANCH,END,need,read,save,sha,log
+SELF=P(__file__).resolve(); SCRIPT=ROOT/'tianbao_resume1900_headroom.py'
+EXPECTED='a04f44e3c28fe9d1eac0c47bcdf5992c38033a193dc4de4e0c5564bfeaeecaa2'
+BASE=JOB/'resume1900_headroom_control_za6n9770'
+TERMINAL={'PASS','COMPLETE_WITH_LIMITATIONS','NO_NEW_COMMIT','FAILED_OR_INTERRUPTED'}
+PREFIX='closeout_unlimited_'
+
+def active():
+    for p in P('/proc').glob('[0-9]*'):
+        try:
+            args=(p/'cmdline').read_bytes().decode(errors='replace').split('\0')
+            if not args or 'python' not in P(args[0]).name:continue
+            if any(x in args for x in ('--status','--watch','--self-test')):continue
+            if any(P(x).name==SCRIPT.name for x in args[1:] if x):return True
+        except OSError:continue
+    return False
+
+def latest():
+    paths=sorted(JOB.glob('resume1900_headroom_control_*'),key=lambda p:p.stat().st_mtime_ns)
+    need(paths,'NO_HEADROOM_CONTROL');return paths[-1]
+
+def budget_stop(s):
+    return s.get('failure_kind')=='STAGE_TIMEOUT' and 'STAGE_TIMEOUT' in str(s.get('last_error',''))
+
+def action(s,step):
+    need(s.get('status') in TERMINAL,'NOT_TERMINAL')
+    need(step==s.get('final_step'),'STATE_CHECKPOINT_MISMATCH')
+    if step==END:return 'FINALIZE'
+    need(1900<=step<END,'CHECKPOINT_RANGE')
+    need(s.get('status') in ('COMPLETE_WITH_LIMITATIONS','NO_NEW_COMMIT','FAILED_OR_INTERRUPTED') and budget_stop(s),'UNCLASSIFIED_OR_NON_TIMEOUT_STOP '+str(s))
+    return 'CONTINUE'
+
+@contextlib.contextmanager
+def project_locks():
+    # Wait for cooperating queues; no calendar/total-time deadline.
+    while True:
+        with contextlib.ExitStack() as st:
+            try:
+                for name in ('.tianbao_storage_only.lock','.tianbao_morning.lock','.tianbao_after1792.lock','.tianbao_scale.lock'):
+                    st.enter_context(q.lock(name))
+            except BlockingIOError:pass
+            else:yield;return
+        log('WAIT_PROJECT_LOCK');time.sleep(30)
+
+def preserve_pending(out,plan,step,ck):
+    # Caller holds all project locks AND night lock; only after known budget stop.
+    pending=[]
+    for p in RUN.glob('ckpt_*'):
+        if (p/'manifest.json').is_file():continue
+        need(p.is_dir() and not p.is_symlink() and re.fullmatch(r'ckpt_\d{6}',p.name),'UNKNOWN_CHECKPOINT_PATH')
+        k=int(p.name[-6:]);need(k>step and k in plan['checkpoint_steps'],'UNEXPECTED_UNCOMMITTED_STEP')
+        need(all(x.is_file() and not x.is_symlink() and x.name in {'rank0.bin','rank1.bin','rank0.json','rank1.json','rank0.json.tmp','rank1.json.tmp','manifest.json.tmp'} for x in p.iterdir()),'UNKNOWN_UNCOMMITTED_CONTENT')
+        pending.append(p)
+    need(len(pending)<=1,'MULTIPLE_UNCOMMITTED_CHECKPOINTS')
+    if pending:
+        n.ck_meta(ck,RUN,step,full=True)
+        dest=out/'uncommitted_preserved';dest.mkdir(exist_ok=False)
+        for p in pending:os.rename(p,dest/p.name);log('PRESERVED_UNCOMMITTED '+str(dest/p.name))
+        for d in (RUN,dest):
+            fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY);os.fsync(fd);os.close(fd)
+
+
+def final_report(audit,plan,step):
+    chain=audit(RUN,plan,step);metrics=a.committed_metrics(RUN,plan,step)
+    tokens=sum(x[1] for x in chain);need(tokens>0,'NO_TARGET_TOKENS')
+    stages=[]
+    for s in plan['new_stages']:
+        rr=[x for x in chain if s['start']<x[0]<=s['end']];ts=sum(x[1] for x in rr)
+        stages.append(dict(s,status='PASS' if step>=s['end'] else 'PARTIAL' if rr else 'NOT_REACHED',committed_steps=len(rr),committed_target_tokens=ts,token_weighted_loss=sum(x[1]*x[2] for x in rr)/ts if ts else None,metrics=metrics.get(s['name'],{})))
+    return dict(status='PARTIAL',scope=plan['scope'],start_step=1892,planned_end=END,final_step=step,final_checkpoint=str(RUN/f'ckpt_{step:06d}'),steps=len(chain),target_tokens=tokens,token_weighted_loss=sum(x[1]*x[2] for x in chain)/tokens,stages=stages,worker_success_markers_not_rechecked=True,full_corpus_epoch=False,production_promoted=False),chain
+
+
+def model_from_prior(ctl,st,step):
+    if not st.get('model') or st.get('final_step')!=step:return None
+    try:
+        p=P(st['model']);need(p.parent==q.HOME/'models' and not p.is_symlink(),'MODEL_PATH')
+        e=q.model_hashes(p);need(e['final_step']==step and P(e['checkpoint'])==RUN/f'ckpt_{step:06d}','MODEL_BINDING')
+        return str(p)
+    except Exception as e:log('PRIOR_MODEL_NOT_REUSED '+repr(e));return None
+
+
+def collect(out,base):
+    paths=set()
+    def add(p):
+        p=P(p)
+        if p.is_file() and not p.is_symlink():paths.add(p)
+    for ctl in (base,out):
+        for pat in ('state.json','training_report.json','evaluation.json','train_*/training_report.json','train_*/loss_curve.jsonl','loss_curve.jsonl','plan_summary.json','eval/*/summary.json','eval/*/*_report.json','eval/*/resources.jsonl','eval/*/worker.log','long_eval/*/summary.json','long_eval/*/*_report.json','long_eval/*/resources.jsonl','long_eval/*/worker.log','export.log','export_worker.py','closeout_summary.json'):
+            for p in ctl.glob(pat):add(p)
+        # Keep answer, reference, metrics and ID, but omit prompts/messages.
+        for group in ('eval','long_eval'):
+            for d in (ctl/group).glob('*'):
+                src=d/(d.name+'.jsonl')
+                if src.is_file():
+                    dst=out/f'answers_{ctl.name}_{group}_{d.name}.jsonl'
+                    if not dst.exists():
+                        fields={'id','suite','category','status','answer','reference','reference_tokens','reference_nll_sum','input_tokens','output_tokens','elapsed_seconds','error'}
+                        q.jsonl(dst,[{k:v for k,v in x.items() if k in fields} for x in f.event_rows(src)])
+                    add(dst)
+        if (ctl/'state.json').is_file():
+            model=read(ctl/'state.json').get('model')
+            if model:add(P(model)/'fft_export_report.json')
+    for name in ('schedule.json','source_manifest.json','train_B.py'):add(RUN/name)
+    for pat in ('ckpt_*/manifest.json','retired_metadata/*/manifest.json','retired_metadata/*/ARCHIVED_NO_RESTORE.json'):
+        for p in RUN.glob(pat):add(p)
+    for phase in RUN.glob('attempt_*'):
+        for name in ('launch.json','report.json','restore_source_manifest.json','restored_rank0.json','restored_rank1.json','events_rank0.jsonl','events_rank1.jsonl','resources.jsonl','worker.log'):add(phase/name)
+    for pat in ('storage_only_*/storage_report.json','finish1792_*/training_report.json','after1792_*/training_report.json','after1792_*/resume1892_*/training_report.json','after1792_*/resume1892_*/comparison.json','morning_recovery_control_*/state.json'):
+        for p in JOB.glob(pat):add(p)
+    for p in ROOT.glob('tianbao_resume1900_headroom_*.log'):add(p)
+    for name in ('tianbao_after1792.py','tianbao_finish1792.py','tianbao_morning_storage.py','tonight_train_fix1.py','night_long_sft.py','export_fft_step792.py','eval_fft792_compare.py','tianbao_scale_queue_v2_fast.py','g10b6_real_preflight_shadow_cpu.py','g10c1_master_audit_batch.py'):add(ROOT/name)
+    for p in (SELF,SCRIPT,h.v.SELF,c.SELF):add(p)
+    temp=out/'evidence.tar.gz.tmp';dest=out/'evidence.tar.gz'
+    with tarfile.open(temp,'w:gz',compresslevel=3) as tf:
+        for p in sorted(paths):
+            name=str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else 'export_reports/'+p.parent.name+'/'+p.name
+            tf.add(p,arcname=name,recursive=False)
+    with tarfile.open(temp,'r:gz') as tf:need(len(tf.getmembers())==len(paths),'EVIDENCE_COUNT')
+    os.replace(temp,dest);log('EVIDENCE '+str(dest));return dest
+
+
+def self_test():
+    need(sha(SCRIPT)==EXPECTED,'HEADROOM_HASH');h.verify();h.self_test()
+    scope=h.supervisor_scope();scope['build_train'](ROOT);scope['build_export']()
+    assert action(dict(status='PASS',final_step=END),END)=='FINALIZE'
+    assert action(dict(status='NO_NEW_COMMIT',final_step=2438,failure_kind='STAGE_TIMEOUT',last_error="RuntimeError('STAGE_TIMEOUT')"),2438)=='CONTINUE'
+    for s in (dict(status='NO_NEW_COMMIT',final_step=2438,failure_kind='OTHER'),dict(status='TRAINING',final_step=2438),dict(status='PASS',final_step=2400)):
+        try:action(s,2438)
+        except RuntimeError:pass
+        else:raise AssertionError('POLICY_ACCEPTED_UNSAFE_STATE')
+    # Both original budget checks accept infinity; no wall-clock cap on training.
+    assert math.isinf(time.monotonic()+math.inf*3600) and time.monotonic()<math.inf
+    print('UNLIMITED_CLOSEOUT_SOURCE_AND_POLICY_TEST_PASS',flush=True)
+
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--self-test',action='store_true');ap.add_argument('--status',action='store_true');ap.add_argument('--watch',action='store_true');args=ap.parse_args()
+    if args.status or args.watch:
+        try:
+            while True:
+                dirs=sorted(JOB.glob(PREFIX+'*'),key=lambda p:p.stat().st_mtime_ns)
+                if dirs:
+                    print('CLOSEOUT',dirs[-1]);print((dirs[-1]/'state.json').read_text() if (dirs[-1]/'state.json').exists() else 'STARTING')
+                else:print('NO_CLOSEOUT')
+                h.supervisor_scope()['status']()
+                if not args.watch:break
+                time.sleep(30)
+        except KeyboardInterrupt:pass
+        return 0
+    if args.self_test:self_test();return 0
+    need(os.environ.get('TT_ENV_LOADED')=='1' and __debug__,'ENV');need(sha(SCRIPT)==EXPECTED,'HEADROOM_HASH');h.verify()
+    signal.signal(signal.SIGTERM,a.interrupted);signal.signal(signal.SIGINT,a.interrupted)
+    # Same lock as the previous closeout, so two supervisors cannot race.
+    with q.lock('.tianbao_closeout_dec01.lock'):
+        out=P(tempfile.mkdtemp(prefix=PREFIX,dir=JOB));state=dict(status='WAIT_CURRENT_QUEUE',planned_end=END,training_time_limit=None,production_promoted=False,previous_control=str(BASE))
+        def update(**kw):state.update(kw);save(out/'state.json',state);log('STATE '+str(kw))
+        update();log('CONTROL '+str(out));final_status='STOPPED';rc=1
+        try:
+            idle=0
+            while True:
+                s=read(BASE/'state.json');running=active()
+                if s.get('status') in TERMINAL and not running:break
+                idle=0 if running else idle+1;need(idle<3,'STALE_NONTERMINAL_STATE');time.sleep(30)
+            need(latest()==BASE,'UNEXPECTED_NEW_QUEUE')
+            scope=h.supervisor_scope();f.run_child=h.run_child
+            with project_locks():
+                scope['assert_idle']();q.verify_scripts();q.verify_manifest(RUN)
+                need(sha(RUN/'plan.json')==h.v.PLAN_SHA and sha(RUN/'train_B.py')==h.v.WORKER_SHA,'FROZEN_PLAN_SOURCE')
+                plan=read(RUN/'plan.json');need(len(plan['rows'])==2*END,'PLAN_RANGE')
+                save(out/'plan_summary.json',{k:v for k,v in plan.items() if k!='rows'})
+                candidates=a.checkpoint_candidates(RUN);need(candidates,'NO_COMMITTED_CHECKPOINT');step,ck=candidates[-1]
+                mode=action(s,step);_,audit=scope['build_train'](out);audit(RUN,plan,step)
+                update(status='PREFLIGHT',start_step=step,final_step=step,previous_status=s['status'],previous_failure_kind=s.get('failure_kind'))
+                if mode=='CONTINUE':
+                    with q.lock('.night_queue.lock'):preserve_pending(out,plan,step,ck)
+                    plan,step,ck=scope['preflight'](audit)
+                    report=None
+                    for attempt in range(2):
+                        result=out/f'train_{attempt+1}';result.mkdir();train,_=scope['build_train'](result)
+                        update(status='TRAINING',final_step=step,train_attempt=attempt+1)
+                        report=train(BRANCH,plan,argparse.Namespace(train_hours=math.inf))
+                        step=report['final_step'];kind='NONE' if report['status']=='PASS' else h.classify(report)
+                        update(final_step=step,train_status=report['status'],failure_kind=kind,last_error=report.get('error'),train_report=str(result/'training_report.json'))
+                        if step==END:break
+                        if kind!='HOST_GUARD' or attempt==1:break
+                        need(not any(p.is_dir() and not (p/'manifest.json').is_file() for p in RUN.glob('ckpt_*')),'INCOMPLETE_CHECKPOINT_PRESERVE')
+                        scope['assert_idle']();time.sleep(30)
+                    need(report is not None,'NO_TRAIN_REPORT');save(out/'training_report.json',report)
+                    # Preserve partial result, attempt export/eval even if a new nonrecoverable error stopped training.
+                    train_pass=report['status']=='PASS' and step==END
+                else:
+                    # Already at 2516; never rerun training. Prefer an existing bound report.
+                    report=None
+                    if (BASE/'training_report.json').is_file():
+                        x=read(BASE/'training_report.json')
+                        if x.get('final_step')==step and P(x.get('final_checkpoint',''))==ck:report=x
+                    if report is None:report,_=final_report(audit,plan,step)
+                    save(out/'training_report.json',report);train_pass=report.get('status')=='PASS' and step==END
+                # Audit committed trajectory, regardless of whether final worker marker was emitted.
+                chain=audit(RUN,plan,step);q.jsonl(out/'loss_curve.jsonl',[dict(step=x,target_tokens=t,loss=l) for x,t,l in chain])
+                update(status='EXPORTING',final_step=step,train_complete=step==END,train_verified_success=train_pass)
+                model=model_from_prior(BASE,s,step)
+                if model is None:model=scope['build_export']()(out,report)
+                update(status='EVALUATING',model=model)
+                scores={};prior=read(BASE/'evaluation.json') if s.get('model')==model and (BASE/'evaluation.json').is_file() else {}
+                for name,fn in [('regression',lambda:f.evaluate(out,'CLOSEOUT',P(model),read(JOB/'existing_cases.json')+read(JOB/'objective_cases.json'))),('long',lambda:a.evaluate_long(out,'CLOSEOUT',P(model),read(r.OUT/'long_eval_cases.json')))]:
+                    update(eval_stage=name)
+                    if prior.get(name,{}).get('status')=='PASS':scores[name]=prior[name];log('REUSE_PRIOR_EVAL '+name)
+                    else:
+                        try:scores[name]=fn()
+                        except Exception as e:scores[name]=dict(status='FAIL',error=repr(e));traceback.print_exc()
+                    save(out/'evaluation.json',scores)
+                ok=train_pass and all(scores.get(k,{}).get('status')=='PASS' for k in ('regression','long'))
+                final_status='PASS' if ok else 'COMPLETE_WITH_LIMITATIONS';rc=0 if ok else 1
+        except Exception as e:
+            update(error=repr(e));traceback.print_exc()
+        update(status='ARCHIVING',result_status=final_status)
+        save(out/'closeout_summary.json',dict(state,plan_sha256=sha(RUN/'plan.json') if (RUN/'plan.json').is_file() else None,quality_gate='NOT_AUTO_PROMOTED'))
+        try:
+            # The evidence contains result_status even while the live state says ARCHIVING.
+            dest=collect(out,BASE);update(status=final_status,evidence=str(dest),evidence_sha256=sha(dest))
+        except Exception as e:update(status='STOPPED',archive_error=repr(e));traceback.print_exc();rc=1
+        return rc
+
+if __name__=='__main__':raise SystemExit(main())

@@ -1,0 +1,119 @@
+import ast, inspect, textwrap, os, json, time, hashlib
+from pathlib import Path
+import torch
+import master_adamw_heterogeneous as base
+from master_adamw_heterogeneous_v2 import HeterogeneousMasterAdamWV2 as V2
+from batch_optimizer import BatchPreflightAdamW as B1
+from batch_validation import batch_validation
+from master_audit_backend import optimized_audit
+
+# Replace only the audited loop in the verified base step.
+# V2's original super().step() resolves to AuditBase through C3 MRO.
+src = textwrap.dedent(inspect.getsource(base.HeterogeneousMasterAdamW.step))
+tree = ast.parse(src)
+want = ast.parse('''for group in jobs.values():
+    for p, w, _, _, _ in group:
+        self._finite(w)
+        self._validate_state(w, self.state[p])
+''').body[0]
+class Patch(ast.NodeTransformer):
+    count = 0
+    def visit_For(self, node):
+        if ast.dump(node, include_attributes=False) == ast.dump(want, include_attributes=False):
+            self.count += 1
+            return ast.copy_location(ast.parse('self._post_audit(jobs)').body[0], node)
+        return self.generic_visit(node)
+p = Patch(); tree = p.visit(tree); ast.fix_missing_locations(tree)
+assert p.count == 1, 'exact post-audit loop not found'
+ns = dict(vars(base))
+exec(compile(tree, '<verified-post-audit-patch>', 'exec'), ns)
+class AuditBase(base.HeterogeneousMasterAdamW):
+    step = ns['step']
+
+class B2(B1, AuditBase):
+    def _post_audit(self, jobs):
+        assert getattr(self, '_batch_queue', None) is None
+        assert not getattr(self, '_batch_replay', False)
+        self.last_audit_batch = None
+        def original():
+            for group in jobs.values():
+                for p, w, _, _, _ in group:
+                    self._finite(w)
+                    self._validate_state(w, self.state[p])
+        self._batch_queue = []
+        try:
+            original()
+            checks = tuple(self._batch_queue)
+            self._batch_queue = None
+            self.last_audit_batch = dict(batch_validation(checks), checks=len(checks))
+        except Exception:
+            self._batch_queue = None
+            self._batch_replay = True
+            try:
+                original()
+            finally:
+                self._batch_replay = False
+            raise
+        finally:
+            self._batch_queue = None
+
+assert B2.mro()[B2.mro().index(V2)+1] is AuditBase, B2.mro()
+assert B2.step is V2.step
+
+def record(event, **kw):
+    rank = int(os.environ['RANK'])
+    p = Path(os.environ['NIGHT_TRIAL']) / f'events_rank{rank}.jsonl'
+    with p.open('a') as f:
+        f.write(json.dumps(dict(event=event, rank=rank, mono=time.monotonic(), **kw), allow_nan=False)+'\n')
+
+def record_input(ids, start, step):
+    h = hashlib.sha256(ids.detach().cpu().contiguous().numpy().tobytes()).hexdigest()
+    record('night_input', step=step, sha256=h, start=int(start), tokens=ids.numel())
+
+FullBase = B2 if os.environ.get('NIGHT_ARM') == 'B' else V2
+class NightFullOptimizer(FullBase):
+    def __init__(self, params, **kw):
+        super().__init__(params, **kw)
+        self.night_step = 0
+        counts = {'cpu':0, 'cuda':0}
+        tensors = {'cpu':0, 'cuda':0}
+        for group in self.param_groups:
+            for p in group['params']:
+                w = p.to_local()
+                counts[w.device.type] += w.numel()
+                tensors[w.device.type] += 1
+        assert tensors == {'cpu':223,'cuda':176}, tensors
+        assert counts == {'cpu':2551026176, 'cuda':1543571456}, counts
+        self.night_counts = counts
+    def step(self, closure=None):
+        error = None
+        try:
+            assert closure is None
+            counts = {'cpu':0,'cuda':0}
+            for group in self.param_groups:
+                for p in group['params']:
+                    assert p.grad is not None
+                    g = p.grad.to_local()
+                    counts[g.device.type] += g.numel()
+            assert counts == self.night_counts
+        except Exception as e:
+            error = e
+        self._vote(error)
+        t = time.perf_counter()
+        result = super().step()
+        torch.cuda.synchronize()
+        self.night_step += 1
+        assert self.sr_counters == {k:v*self.night_step for k,v in self.night_counts.items()}
+        assert all(self.last_profile[k]['elements'] == v for k,v in self.night_counts.items())
+        data = dict(step=self.night_step, profile=self.last_profile, counters=self.sr_counters.copy(), wall_s=time.perf_counter()-t)
+        if FullBase is B2:
+            pre, post = self.last_batch, self.last_audit_batch
+            assert pre['explicit_cuda_result_reads'] == post['explicit_cuda_result_reads'] == 1
+            assert not pre['fallback'] and not post['fallback']
+            assert pre['checks'] == (2 if self.night_step==1 else 5)*399
+            assert post['checks']==4*399 and post['cuda_tensors']==3*176
+            assert post['cpu_elements'] == 4*self.night_counts['cpu']+self.night_counts['cuda']
+            assert post['cuda_elements'] == 3*self.night_counts['cuda']
+            data.update(pre=pre, post=post)
+        record('night_native', **data)
+        return result

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Read-only audit of completed post2516 experiments. No torch/GPU imports or writes."""
+import argparse, json, math, statistics, hashlib
+from pathlib import Path
+from collections import Counter
+N=8189195264
+AUDIT_ERRORS={'MISSING_SUCCESS','STEP_COVERAGE','RANK_COVERAGE','LOSS_COVERAGE','NATIVE_MODE_OR_COVERAGE','RANK_LOSS_DISAGREEMENT','BF16_UPDATE_COVERAGE_OR_NO_CHANGE'}
+def require(ok,msg):
+    if not ok: raise ValueError(msg)
+def read(p): return json.loads(p.read_text())
+def read_rank(p,rank):
+    rows=[json.loads(s) for s in p.read_text().splitlines() if s.strip()]
+    require(all(x.get('rank')==rank for x in rows),'RANK_FILE_MISMATCH')
+    return rows
+def coverage(rows,event,steps):
+    r=[x for x in rows if x.get('event')==event]
+    require([x.get('step') for x in r]==steps,event+'_COVERAGE')
+    return r
+def audit(d):
+    old=read(d/'result.json'); s=read(d/'spec.json'); master=s['kind']=='master'; start=2516 if master else 0; steps=list(range(start+1,start+s['steps']+1)); marker='LAB_MASTER_SUCCESS' if master else 'LAB_BF16_SUCCESS'
+    require(old['status']=='PASS' or old.get('error') in AUDIT_ERRORS,'NOT_A_POST_RUN_AUDIT_FAILURE')
+    require(s['source_step']==2516 and s['optimizer_reset']==(not master),'SPEC')
+    by=[]; losses=[]; opts=[]; native=[]
+    for rank in (0,1):
+        rows=read_rank(d/f'events_rank{rank}.jsonl',rank)
+        markers=[x for x in rows if x.get('event')==marker]
+        require(len(markers)==1 and markers[0]['steps']==steps[-1] and markers[0]['checkpoint_saved'] is False,'SUCCESS_MARKER')
+        l=coverage(rows,'lab_step',steps); by.append(l)
+        require(all(math.isfinite(x['seconds']) and x['seconds']>0 and 0<x['tokens']<=s['length'] and (not s['synthetic'] or x['tokens']==s['length']) for x in l),'TIMING_OR_LENGTH')
+        if master:
+            require(markers[0]['parameters']==N and markers[0]['original_model_modified'] is False,'MASTER_MARKER')
+            loss=coverage(rows,'fixed_batch_loss',steps); losses.append([x['global_token_loss'] for x in loss]); o=coverage(rows,'optimizer_step',steps); opts.append(o)
+            require(all(x['global_gradient_elements']==N and x['global_sampled_changed']>0 and math.isfinite(x['loss']) for x in o),'MASTER_UPDATE')
+            a=coverage(rows,'master_state_audit_passed',steps);require(all(x['global_master_elements']==N and x['global_master_sampled_changed']>0 for x in a),'MASTER_STATE')
+            ns=coverage(rows,'night_native',steps);native.append(ns)
+            require(all(x['profile']['execution_mode']==s['mode'] and x['counters']=={'cpu':2551026176*x['step'],'cuda':1543571456*x['step']} for x in ns),'NATIVE_MODE_COUNTERS')
+        else:
+            o=coverage(rows,'lab_bf16_update',steps);opts.append(o);losses.append([x['loss'] for x in o]);require(all(x['gradient_elements']==N and x['changed']>0 and math.isfinite(x['loss']) for x in o),'BF16_UPDATE')
+    require(losses[0]==losses[1] and all(math.isfinite(x) for x in losses[0]),'LOSS_AGREEMENT')
+    if master:
+        # The original worker checks actual execution configuration before restoring.
+        text=(d/'worker.log').read_text(errors='replace'); decoder=json.JSONDecoder();configs=[]
+        for piece in text.split('LAB_RESTORE_CONFIG ')[1:]:
+            try: cfg,_=decoder.raw_decode(piece.lstrip());configs.append(cfg)
+            except ValueError: pass
+        require(Counter(x['rank'] for x in configs)=={0:1,1:1} and all(x['actual']['cpu_threads']==s['threads'] and x['actual']['execution_mode']==s['mode'] for x in configs),'RESTORE_CONFIG_COVERAGE')
+    stats=[]
+    for i,step in enumerate(steps):
+        l=[x[i] for x in by]; o=[x[i] for x in opts]; sec=max(x['seconds'] for x in l);tokens=sum(x['tokens'] for x in l)
+        v=dict(step=step,seconds=sec,tokens=tokens,tok_s=tokens/sec,loss=losses[0][i],optimizer_seconds=max(x['optimizer_seconds'] for x in o),forward_backward_seconds=max(x['forward_backward_seconds'] for x in o),peak_allocated_gib=max(x['peak_allocated_gib'] for x in l),peak_reserved_gib=max(x['peak_reserved_gib'] for x in l))
+        if master: v.update(native_cpu_seconds=max(x[i]['profile']['cpu']['seconds'] for x in native),native_cuda_seconds=max(x[i]['profile']['cuda']['seconds'] for x in native),native_update_seconds=max(x[i]['profile']['update_seconds'] for x in native))
+        stats.append(v)
+    stable=stats[1:] or stats
+    return dict(status='ORIGINAL_PASS_REAUDITED' if old['status']=='PASS' else 'RECOVERED_LOG_PASS',original_status=old['status'],original_error=old.get('error'),spec=s,steps=stats,steady_median_seconds=statistics.median(x['seconds'] for x in stable),steady_median_optimizer_seconds=statistics.median(x['optimizer_seconds'] for x in stable),steady_median_tok_s=statistics.median(x['tok_s'] for x in stable),physical_residency_proven=False)
+def main():
+    p=argparse.ArgumentParser();p.add_argument('lab',type=Path);args=p.parse_args();lab=args.lab.resolve();state=read(lab/'state.json');require(state['status'] in ('PASS','COMPLETE_WITH_LIMITATIONS') and state.get('active') is None,'LAB_NOT_TERMINAL');results={}
+    for d in sorted(lab.iterdir()):
+        if not d.is_dir() or not (d/'result.json').is_file():continue
+        r=read(d/'result.json')
+        if (d/'spec.json').is_file() and (r['status']=='PASS' or r.get('error') in AUDIT_ERRORS):
+            try:results[d.name]=audit(d)
+            except Exception as e:results[d.name]=dict(status='UNRESOLVED',original_status=r['status'],original_error=r.get('error'),audit_error=str(e))
+        else:results[d.name]={k:v for k,v in r.items() if k!='tail'}
+    threads=[dict(name=k,threads=v['spec']['threads'],step_s=v['steady_median_seconds'],optimizer_s=v['steady_median_optimizer_seconds'],tok_s=v['steady_median_tok_s']) for k,v in results.items() if k.startswith('threads_') and v.get('status') in ('RECOVERED_LOG_PASS','ORIGINAL_PASS_REAUDITED')]
+    print(json.dumps(dict(scope='READ_ONLY_LOG_REAUDIT_NOT_NEW_GPU_TEST',lab=str(lab),original_integrity=state.get('official_integrity'),thread_screen=sorted(threads,key=lambda x:x['threads']),results=results),indent=2,ensure_ascii=False,allow_nan=False))
+if __name__=='__main__':main()

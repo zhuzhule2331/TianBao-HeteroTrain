@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "scope": "aggregate metrics derived from claims.json; no raw private data",
+  "language_parameters": 8189195264,
+  "final_step": 2516,
+  "max_real_sequence": 7939,
+  "historical_abba": {
+    "baseline_input_tps": 141.653759,
+    "candidate_input_tps": 265.394299,
+    "speedup": 1.873542,
+    "inputs": 16371,
+    "targets": 17,
+    "grade": "H"
+  },
+  "training_32k": {
+    "seconds": 194.56990624696482,
+    "input_tokens": 65536,
+    "tok_s": 336.82495543178237,
+    "peak_allocated_gib": 14.41,
+    "peak_reserved_gib": 20.725,
+    "grade": "A",
+    "scope": "synthetic single update"
+  },
+  "inference_40k": {
+    "context": 40960,
+    "prompt": 40952,
+    "decode_steps": 8,
+    "cache_bytes_total": 6039797760,
+    "prefill_s": 44.5377297999803,
+    "decode_s": 1.8971966609824449,
+    "wall_s": 66.21238823991735,
+    "grade": "A",
+    "scope": "synthetic split-layer capacity"
+  },
+  "dp_eval": {
+    "cases": 189,
+    "dp1_s": 216.85394798405468,
+    "dp2_s": 113.24716718296986,
+    "speedup": 1.9148730460841517,
+    "identical_answers": 189,
+    "nll_delta": 0.0,
+    "grade": "A"
+  },
+  "thread_screen": {
+    "threads_02_s": 41.334710964001715,
+    "threads_12_s": 40.6584732029587,
+    "relative_gain_pct": 1.637,
+    "grade": "A"
+  },
+  "overlap": {
+    "native_serial_s": 10.445390493492596,
+    "native_overlap_s": 8.471331034088507,
+    "native_reduction_pct": 18.9,
+    "step_serial_s": 41.334710964001715,
+    "step_overlap_s": 40.73825812007999,
+    "step_reduction_pct": 1.44,
+    "grade": "A"
+  },
+  "checkpoint": {
+    "format": "TT_RAW_V1",
+    "step": 2516,
+    "world": 2,
+    "bytes_per_rank": 40945976320,
+    "total_gib": 76.26782357692719,
+    "grade": "A"
+  },
+  "quality": {
+    "objective_correct": 86,
+    "objective_total": 115,
+    "math_correct": 1,
+    "math_total": 30,
+    "long_exact": 3,
+    "long_total": 8,
+    "grade": "A"
+  },
+  "not_completed": [
+    "real 32K continuous training",
+    "real 40K training",
+    "chunked MLP GPU validation",
+    "context parallel",
+    "production promotion",
+    "bitwise-equivalent resume"
+  ],
+  "production_promoted": false
+}

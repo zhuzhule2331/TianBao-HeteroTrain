@@ -1,0 +1,809 @@
+import os
+import json
+import math
+import hashlib
+
+from pathlib import Path
+
+import torch
+import torch.distributed as dist
+
+from master_adamw_heterogeneous import (
+    HeterogeneousMasterAdamW,
+    UINT64_LIMIT,
+    local,
+    require,
+)
+
+FORMAT_VERSION = 1
+
+
+def sha256_file(path):
+
+    h = hashlib.sha256()
+
+    with Path(path).open("rb") as f:
+        for chunk in iter(
+            lambda: f.read(8 * 2**20), b""
+        ):
+            h.update(chunk)
+
+    return h.hexdigest()
+
+
+def rank():
+    return dist.get_rank() if dist.is_initialized() else 0
+
+
+def world():
+    return dist.get_world_size() if dist.is_initialized() else 1
+
+
+def vote_device():
+
+    if (
+        dist.is_initialized()
+        and dist.get_backend() == "nccl"
+    ):
+        return torch.device(
+            "cuda", torch.cuda.current_device()
+        )
+
+    return torch.device("cpu")
+
+
+def collective_error(error, stage):
+
+    if dist.is_initialized():
+
+        flag = torch.tensor(
+            [int(error is not None)],
+            device=vote_device(),
+            dtype=torch.int32
+        )
+
+        dist.all_reduce(flag, op=dist.ReduceOp.SUM)
+
+        failed = flag.item()
+
+    else:
+        failed = int(error is not None)
+
+    if failed:
+
+        if error is not None:
+            raise RuntimeError(
+                f"{stage}: {error}"
+            ) from error
+
+        raise RuntimeError(
+            f"{stage}: another rank failed"
+        )
+
+
+def atomic_json(path, obj):
+
+    path = Path(path)
+
+    tmp = path.with_name(
+        path.name + ".tmp"
+    )
+
+    with tmp.open("x") as f:
+
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+    os.replace(tmp, path)
+
+
+def sync_directory(path):
+
+    fd = os.open(
+        str(path), os.O_RDONLY | os.O_DIRECTORY
+    )
+
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def atomic_torch_save(path, payload):
+
+    tmp = path.with_name(
+        path.name + ".tmp"
+    )
+
+    with tmp.open("xb") as f:
+
+        torch.save(payload, f)
+        f.flush()
+        os.fsync(f.fileno())
+
+    os.replace(tmp, path)
+
+
+class HeterogeneousMasterAdamWV2(
+    HeterogeneousMasterAdamW
+):
+
+    """
+    Adds distributed post-update failure propagation.
+
+    A partially written optimizer is poisoned on every
+    participating rank. No transactional rollback.
+    """
+
+    @torch.no_grad()
+    def step(self, closure=None):
+
+        error = None
+
+        if self.poisoned:
+            error = RuntimeError("Optimizer is poisoned")
+
+        elif closure is not None:
+            error = RuntimeError(
+                "Distributed closures are unsupported"
+            )
+
+        collective_error(error, "STEP_ENTRY")
+
+        error = None
+        result = None
+
+        try:
+            result = super().step()
+        except Exception as e:
+            error = e
+
+        if dist.is_initialized():
+
+            flags = torch.tensor(
+                [
+                    int(error is not None),
+                    int(self.poisoned),
+                ],
+                dtype=torch.int32,
+                device=vote_device()
+            )
+
+            dist.all_reduce(
+                flags, op=dist.ReduceOp.SUM
+            )
+
+            failures, poisoned = flags.tolist()
+
+        else:
+
+            failures = int(error is not None)
+            poisoned = int(self.poisoned)
+
+        if failures or poisoned:
+
+            # Preserve recoverable preflight rejection
+            # when every rank rejects before any write.
+
+            if poisoned or failures != world():
+                self.poisoned = True
+
+            if self.poisoned:
+
+                raise RuntimeError(
+                    "GLOBAL_UPDATE_FAILURE: "
+                    "optimizer poisoned on all ranks"
+                ) from error
+
+            if error is not None:
+                raise error
+
+            raise RuntimeError(
+                "Collective optimizer failure"
+            )
+
+        return result
+
+
+def parameter_metadata(name, p):
+
+    w = local(p)
+
+    meta = {
+        "name": name,
+        "global_shape": list(p.shape),
+        "local_shape": list(w.shape),
+        "dtype": str(w.dtype),
+        "device_type": w.device.type,
+        "device_index": w.device.index,
+        "stride": list(w.stride()),
+        "dtensor": hasattr(p, "to_local"),
+    }
+
+    if meta["dtensor"]:
+
+        meta["mesh"] = (
+            p.device_mesh.mesh.cpu().tolist()
+        )
+
+        meta["mesh_coordinate"] = (
+            p.device_mesh.get_coordinate()
+        )
+
+        meta["placements"] = [
+            str(x) for x in p.placements
+        ]
+
+    return meta
+
+
+def describe(model, optimizer):
+
+    named = dict(model.named_parameters())
+
+    names_by_id = {
+        id(p): name for name, p in named.items()
+    }
+
+    groups = []
+
+    metadata = []
+
+    seen = set()
+
+    for group in optimizer.param_groups:
+
+        group_names = []
+
+        for p in group["params"]:
+
+            name = names_by_id[id(p)]
+
+            require(
+                name not in seen,
+                "Duplicate parameter name"
+            )
+
+            seen.add(name)
+            group_names.append(name)
+
+            metadata.append(
+                parameter_metadata(name, p)
+            )
+
+        groups.append({
+            "names": group_names,
+            "lr": float(group["lr"]),
+            "betas": list(group["betas"]),
+            "eps": float(group["eps"]),
+            "weight_decay": float(
+                group["weight_decay"]
+            ),
+        })
+
+    require(
+        seen == set(named),
+        "Optimizer/model parameter coverage mismatch"
+    )
+
+    return named, metadata, groups
+
+
+def cpu_copy(x):
+
+    return x.detach().to(
+        device="cpu",
+        copy=True
+    ).contiguous()
+
+
+def config(opt):
+
+    return {
+        "seed": opt.seed,
+        "sr_seeds": opt.sr_seeds.copy(),
+        "cpu_threads": opt.cpu_threads,
+        "cpu_chunk_size": opt.cpu_chunk_size,
+        "gpu_chunk_size": opt.gpu_chunk_size,
+        "gpu_block_size": opt.gpu_block_size,
+        "execution_mode": opt.execution_mode,
+    }
+
+
+def rng_snapshot():
+
+    return {
+        "cpu": torch.get_rng_state().clone(),
+        "cuda": (
+            torch.cuda.get_rng_state(
+                torch.cuda.current_device()
+            ).clone()
+            if torch.cuda.is_available()
+            else None
+        ),
+    }
+
+
+def tensor_finite(x, nonnegative=False):
+
+    for chunk in x.view(-1).split(2**20):
+
+        require(
+            torch.isfinite(chunk).all().item(),
+            "Non-finite checkpoint tensor"
+        )
+
+        if nonnegative:
+            require(
+                (chunk >= 0).all().item(),
+                "Negative second moment"
+            )
+
+
+@torch.no_grad()
+def save_rank_checkpoint(
+    directory,
+    model,
+    optimizer,
+    training_step
+):
+
+    directory = Path(directory)
+
+    error = None
+
+    try:
+
+        require(
+            not optimizer.poisoned,
+            "Cannot checkpoint poisoned optimizer"
+        )
+
+        require(
+            type(training_step) is int
+            and training_step >= 0,
+            "Invalid training step"
+        )
+
+        if rank() == 0:
+            directory.mkdir(
+                parents=True, exist_ok=False
+            )
+
+    except Exception as e:
+        error = e
+
+    collective_error(error, "CHECKPOINT_CREATE")
+
+    error = None
+    entry = None
+
+    try:
+
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+
+        named, metadata, groups = describe(
+            model, optimizer
+        )
+
+        payload = {
+            "format_version": FORMAT_VERSION,
+            "rank": rank(),
+            "world_size": world(),
+            "training_step": training_step,
+            "metadata": metadata,
+            "groups": groups,
+            "config": config(optimizer),
+            "counters": (
+                optimizer.sr_counters.copy()
+            ),
+            "rng": rng_snapshot(),
+            "parameters": {},
+        }
+
+        for name, p in named.items():
+
+            require(
+                p in optimizer.state
+                and bool(optimizer.state[p]),
+                "Checkpoint requires initialized states"
+            )
+
+            state = optimizer.state[p]
+
+            optimizer._validate_state(
+                local(p), state
+            )
+
+            row = {
+                "weight": cpu_copy(local(p)),
+                "master": cpu_copy(state["master"]),
+                "exp_avg": cpu_copy(
+                    state["exp_avg"]
+                ),
+                "exp_avg_sq": cpu_copy(
+                    state["exp_avg_sq"]
+                ),
+                "step": state["step"],
+            }
+
+            require(
+                torch.equal(
+                    row["weight"].view(torch.uint8),
+                    row["master"].bfloat16()
+                    .view(torch.uint8)
+                ),
+                "Master/weight mismatch"
+            )
+
+            payload["parameters"][name] = row
+
+        path = directory / f"rank_{rank():05d}.pt"
+
+        atomic_torch_save(path, payload)
+
+        entry = {
+            "rank": rank(),
+            "file": path.name,
+            "size": path.stat().st_size,
+            "sha256": sha256_file(path),
+        }
+
+    except Exception as e:
+        error = e
+
+    collective_error(error, "CHECKPOINT_WRITE")
+
+    if dist.is_initialized():
+
+        entries = [None] * world()
+        dist.all_gather_object(entries, entry)
+
+    else:
+        entries = [entry]
+
+    error = None
+
+    try:
+
+        if rank() == 0:
+
+            require(
+                {x["rank"] for x in entries}
+                == set(range(world())),
+                "Missing rank checkpoint"
+            )
+
+            manifest = {
+                "format_version": FORMAT_VERSION,
+                "world_size": world(),
+                "training_step": training_step,
+                "complete": True,
+                "files": sorted(
+                    entries,
+                    key=lambda x: x["rank"]
+                ),
+            }
+
+            atomic_json(
+                directory / "manifest.json",
+                manifest
+            )
+
+            sync_directory(directory)
+            sync_directory(directory.parent)
+
+    except Exception as e:
+        error = e
+
+    collective_error(error, "CHECKPOINT_COMMIT")
+
+    return entry
+
+
+@torch.no_grad()
+def load_rank_checkpoint(
+    directory,
+    model,
+    optimizer
+):
+
+    """
+    Validate every rank before any model/state write.
+
+    Only trusted, locally produced checkpoint files.
+    Same world size, rank mapping and DTensor layout.
+    """
+
+    directory = Path(directory)
+
+    error = None
+    payload = None
+
+    try:
+
+        require(
+            not optimizer.poisoned,
+            "Restore into a fresh optimizer"
+        )
+
+        manifest = json.loads(
+            (directory / "manifest.json")
+            .read_text()
+        )
+
+        require(
+            manifest["complete"] is True,
+            "Incomplete checkpoint"
+        )
+
+        require(
+            manifest["format_version"]
+            == FORMAT_VERSION,
+            "Invalid checkpoint version"
+        )
+
+        require(
+            manifest["world_size"] == world(),
+            "World size mismatch"
+        )
+
+        entries = manifest["files"]
+
+        require(
+            len(entries) == world()
+            and {e["rank"] for e in entries}
+            == set(range(world())),
+            "Rank manifest mismatch"
+        )
+
+        entry = next(
+            x for x in entries
+            if x["rank"] == rank()
+        )
+
+        expected_name = (
+            f"rank_{rank():05d}.pt"
+        )
+
+        require(
+            entry["file"] == expected_name,
+            "Unexpected checkpoint filename"
+        )
+
+        path = directory / expected_name
+
+        require(
+            path.stat().st_size == entry["size"],
+            "Checkpoint size mismatch"
+        )
+
+        require(
+            sha256_file(path) == entry["sha256"],
+            "Checkpoint hash mismatch"
+        )
+
+        payload = torch.load(
+            path,
+            map_location="cpu",
+            weights_only=True,
+        )
+
+        named, metadata, groups = describe(
+            model, optimizer
+        )
+
+        require(
+            payload["format_version"]
+            == FORMAT_VERSION,
+            "Payload version mismatch"
+        )
+
+        require(
+            payload["rank"] == rank()
+            and payload["world_size"] == world(),
+            "Payload rank mismatch"
+        )
+
+        require(
+            payload["training_step"]
+            == manifest["training_step"]
+            and type(payload["training_step"]) is int
+            and payload["training_step"] >= 0,
+            "Training step mismatch"
+        )
+
+        require(
+            payload["metadata"] == metadata,
+            "Parameter metadata mismatch"
+        )
+
+        require(
+            payload["groups"] == groups,
+            "Parameter group mismatch"
+        )
+
+        require(
+            payload["config"] == config(optimizer),
+            "Optimizer config mismatch"
+        )
+
+        require(
+            set(payload["parameters"])
+            == set(named),
+            "Parameter name mismatch"
+        )
+
+        counters = payload["counters"]
+
+        require(
+            set(counters) == {"cpu", "cuda"},
+            "Invalid RNG domains"
+        )
+
+        for value in counters.values():
+
+            require(
+                type(value) is int
+                and 0 <= value <= UINT64_LIMIT,
+                "Invalid RNG counter"
+            )
+
+        # Validate RNG state without changing global RNG.
+
+        cpu_gen = torch.Generator(device="cpu")
+        cpu_gen.set_state(payload["rng"]["cpu"])
+
+        if torch.cuda.is_available():
+
+            gpu_gen = torch.Generator(
+                device=torch.cuda.current_device()
+            )
+
+            gpu_gen.set_state(
+                payload["rng"]["cuda"]
+            )
+
+        for name, p in named.items():
+
+            row = payload["parameters"][name]
+
+            require(
+                type(row["step"]) is int
+                and 0 <= row["step"]
+                <= payload["training_step"],
+                "Invalid parameter step"
+            )
+
+            for key in (
+                "weight", "master",
+                "exp_avg", "exp_avg_sq"
+            ):
+
+                x = row[key]
+
+                dtype = (
+                    torch.float32
+                    if key == "master"
+                    else torch.bfloat16
+                )
+
+                require(
+                    x.device.type == "cpu"
+                    and x.dtype == dtype
+                    and x.shape == local(p).shape
+                    and x.is_contiguous(),
+                    "Checkpoint tensor layout mismatch"
+                )
+
+                tensor_finite(
+                    x,
+                    nonnegative=(
+                        key == "exp_avg_sq"
+                    )
+                )
+
+            require(
+                torch.equal(
+                    row["weight"].view(torch.uint8),
+                    row["master"].bfloat16()
+                    .view(torch.uint8)
+                ),
+                "Checkpoint master/weight mismatch"
+            )
+
+    except Exception as e:
+        error = e
+
+    # No rank may write until every rank has validated
+    # all metadata, checksums and tensor contents.
+
+    collective_error(error, "CHECKPOINT_VALIDATE")
+
+    error = None
+
+    try:
+
+        restored = {}
+
+        for name, p in named.items():
+
+            w = local(p)
+
+            row = payload["parameters"][name]
+
+            restored[p] = {
+                "step": row["step"],
+                "master": row["master"],
+                "exp_avg": row["exp_avg"].to(
+                    w.device, copy=True
+                ),
+                "exp_avg_sq": row["exp_avg_sq"].to(
+                    w.device, copy=True
+                ),
+            }
+
+        # Allocate states before writing parameters.
+
+    except Exception as e:
+        error = e
+
+    collective_error(
+        error, "CHECKPOINT_ALLOCATE"
+    )
+
+    error = None
+
+    try:
+
+        for name, p in named.items():
+
+            local(p).copy_(
+                payload["parameters"][name]["weight"]
+            )
+
+            torch.autograd.graph.increment_version(p)
+
+        optimizer.state.clear()
+        optimizer.state.update(restored)
+
+        optimizer.sr_counters = (
+            payload["counters"].copy()
+        )
+
+        optimizer.zero_grad(set_to_none=True)
+
+        torch.set_rng_state(
+            payload["rng"]["cpu"]
+        )
+
+        if torch.cuda.is_available():
+
+            torch.cuda.set_rng_state(
+                payload["rng"]["cuda"],
+                torch.cuda.current_device()
+            )
+
+            torch.cuda.synchronize()
+
+    except Exception as e:
+        error = e
+
+    try:
+
+        collective_error(
+            error, "CHECKPOINT_RESTORE"
+        )
+
+    except Exception:
+
+        # Restore failure is not a rollback.
+        # Never continue with partially loaded states.
+
+        optimizer.poisoned = True
+        raise
+
+    return payload["training_step"]

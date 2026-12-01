@@ -1,0 +1,867 @@
+import os
+import math
+import time
+import ctypes as C
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+
+import torch
+import torch.distributed as dist
+
+
+UINT64_LIMIT = 1 << 64
+
+
+def local(x):
+    return x.to_local() if hasattr(x, "to_local") else x
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+class HeterogeneousMasterAdamW(torch.optim.Optimizer):
+    """
+    Rank-local BF16 AdamW with FP32 CPU master weights,
+    BF16 stochastic-rounded moments and native CPU/CUDA kernels.
+
+    Supports ordinary tensors and local DTensor shards.
+
+    Checkpoint serialization is deliberately disabled until
+    the rank-local checkpoint format is validated.
+    """
+
+    def __init__(
+        self,
+        params,
+        lr=1e-5,
+        betas=(0.9, 0.999),
+        eps=1e-8,
+        weight_decay=0.0,
+        cpu_threads=2,
+        cpu_chunk_size=2**22,
+        gpu_chunk_size=2**20,
+        gpu_block_size=64,
+        execution_mode="serial",
+        seed=20261125,
+        cpu_library=None,
+        cuda_library=None,
+    ):
+
+        defaults = dict(
+            lr=lr,
+            betas=betas,
+            eps=eps,
+            weight_decay=weight_decay,
+        )
+
+        super().__init__(params, defaults)
+
+        require(cpu_threads > 0, "Invalid CPU threads")
+        require(cpu_chunk_size > 0, "Invalid CPU chunk")
+        require(gpu_chunk_size > 0, "Invalid GPU chunk")
+
+        require(
+            1 <= gpu_block_size <= 1024,
+            "Invalid CUDA block",
+        )
+
+        require(
+            execution_mode in ("serial", "overlap"),
+            "Invalid execution mode",
+        )
+
+        self.cpu_threads = int(cpu_threads)
+        self.cpu_chunk_size = int(cpu_chunk_size)
+        self.gpu_chunk_size = int(gpu_chunk_size)
+        self.gpu_block_size = int(gpu_block_size)
+
+        self.execution_mode = execution_mode
+
+        self.seed = int(seed)
+
+        self.rank = (
+            dist.get_rank()
+            if dist.is_initialized()
+            else int(os.environ.get("RANK", "0"))
+        )
+
+        # One independent counter domain per rank/backend.
+        # GPU domain does not depend on CUDA_VISIBLE_DEVICES
+        # remapping.
+
+        base_seed = self.seed + 1000003 * self.rank
+
+        self.sr_seeds = {
+            "cpu": base_seed,
+            "cuda": base_seed + 10007,
+        }
+
+        require(
+            all(
+                0 <= x < UINT64_LIMIT
+                for x in self.sr_seeds.values()
+            ),
+            "Invalid RNG seed",
+        )
+
+        self.sr_counters = {
+            "cpu": 0,
+            "cuda": 0,
+        }
+
+        self.poisoned = False
+        self.last_profile = {}
+
+        self._gpu_device = None
+        self._host_buffer = None
+        self._gpu_buffer = None
+
+        cpu_path = Path(
+            cpu_library
+            or os.environ.get("K4A_LIB")
+            or Path(__file__).with_name(
+                "libsr_adamw_cpu_k4a.so"
+            )
+        )
+
+        require(cpu_path.is_file(), "Missing CPU library")
+
+        self._cpu_lib = C.CDLL(str(cpu_path))
+
+        self._cpu_kernel = self._cpu_lib.sr_adamw_cpu_k2
+
+        self._cpu_kernel.argtypes = (
+            [C.c_void_p] * 5
+            + [C.c_uint64] * 2
+            + [C.c_int64]
+            + [C.c_float] * 7
+            + [C.c_int]
+        )
+
+        self._cpu_kernel.restype = None
+
+        self._cuda_library = (
+            cuda_library
+            or os.environ.get("K62_LIB")
+        )
+
+        if self._cuda_library is None:
+
+            root = Path(__file__).resolve().parent
+
+            pointer = (
+                root / "runs/master_adamw/latest_k6_2.txt"
+            )
+
+            if pointer.is_file():
+
+                target = Path(
+                    pointer.read_text().strip()
+                )
+
+                if not target.is_absolute():
+                    target = root / target
+
+                self._cuda_library = str(
+                    target / "libsr_adamw_cuda_k6_2.so"
+                )
+
+        self._cuda_lib = None
+        self._cuda_kernel = None
+
+    @property
+    def params(self):
+        return [
+            p for group in self.param_groups
+            for p in group["params"]
+        ]
+
+    @staticmethod
+    def local(x):
+        return local(x)
+
+    @staticmethod
+    def _scalars(group, step):
+
+        lr = float(group["lr"])
+        b1, b2 = map(float, group["betas"])
+        eps = float(group["eps"])
+        wd = float(group["weight_decay"])
+
+        require(
+            all(math.isfinite(x) for x in (
+                lr, b1, b2, eps, wd
+            )),
+            "Non-finite hyperparameter",
+        )
+
+        require(lr >= 0, "Invalid learning rate")
+        require(0 <= b1 < 1, "Invalid beta1")
+        require(0 <= b2 < 1, "Invalid beta2")
+        require(eps > 0, "Invalid epsilon")
+        require(wd >= 0, "Invalid weight decay")
+        require(step >= 1, "Invalid step")
+
+        values = (
+            1.0 - b1,
+            b2,
+            1.0 - b2,
+            math.sqrt(1.0 - b2**step),
+            eps,
+            -lr / (1.0 - b1**step),
+            1.0 - lr * wd,
+        )
+
+        require(
+            all(
+                math.isfinite(C.c_float(x).value)
+                for x in values
+            ),
+            "Invalid FP32 optimizer scalars",
+        )
+
+        require(
+            C.c_float(values[3]).value > 0
+            and C.c_float(values[4]).value > 0,
+            "FP32 scalar underflow",
+        )
+
+        return values
+
+    def _ensure_cuda(self, device):
+
+        device = torch.device(device)
+
+        if self._gpu_device is not None:
+
+            require(
+                device == self._gpu_device,
+                "Only one local CUDA device per rank is supported",
+            )
+
+            return
+
+        require(
+            self._cuda_library is not None,
+            "Missing CUDA kernel path",
+        )
+
+        self._cuda_lib = C.CDLL(
+            str(self._cuda_library)
+        )
+
+        self._cuda_kernel = (
+            self._cuda_lib.sr_adamw_cuda_k6_2
+        )
+
+        self._cuda_kernel.argtypes = (
+            [C.c_void_p] * 5
+            + [C.c_uint64] * 2
+            + [C.c_int64]
+            + [C.c_float] * 7
+            + [C.c_int, C.c_void_p]
+        )
+
+        self._cuda_kernel.restype = C.c_int
+
+        with torch.cuda.device(device):
+
+            self._host_buffer = torch.empty(
+                self.gpu_chunk_size,
+                dtype=torch.float32,
+                device="cpu",
+                pin_memory=True,
+            )
+
+            self._gpu_buffer = torch.empty(
+                self.gpu_chunk_size,
+                dtype=torch.float32,
+                device=device,
+            )
+
+        require(
+            self._host_buffer.is_pinned(),
+            "Pinned allocation failed",
+        )
+
+        self._gpu_device = device
+
+    @torch.no_grad()
+    def init_state(self, p):
+
+        if p in self.state and self.state[p]:
+            return self.state[p]
+
+        w = local(p).detach()
+
+        require(
+            w.dtype == torch.bfloat16
+            and w.is_contiguous(),
+            "Expected contiguous BF16 local parameter",
+        )
+
+        master = torch.empty(
+            w.shape,
+            device="cpu",
+            dtype=torch.float32,
+        )
+
+        wf = w.view(-1)
+        mf = master.view(-1)
+
+        chunk = (
+            self.cpu_chunk_size
+            if w.device.type == "cpu"
+            else self.gpu_chunk_size
+        )
+
+        for start in range(0, w.numel(), chunk):
+
+            end = min(start + chunk, w.numel())
+
+            mf[start:end].copy_(wf[start:end])
+
+        state = {
+            "step": 0,
+            "master": master,
+            "exp_avg": torch.zeros_like(w),
+            "exp_avg_sq": torch.zeros_like(w),
+        }
+
+        self.state[p] = state
+
+        return state
+
+    @staticmethod
+    def _finite(x, nonnegative=False):
+
+        flat = x.detach().view(-1)
+
+        for part in flat.split(2**20):
+
+            require(
+                bool(torch.isfinite(part).all().item()),
+                "Non-finite tensor",
+            )
+
+            if nonnegative:
+                require(
+                    bool((part >= 0).all().item()),
+                    "Negative second moment",
+                )
+
+    def _validate_state(self, w, state):
+
+        require(
+            isinstance(state["step"], int)
+            and state["step"] >= 0,
+            "Invalid optimizer state step",
+        )
+
+        master = state["master"]
+        m = state["exp_avg"]
+        v = state["exp_avg_sq"]
+
+        require(
+            master.device.type == "cpu"
+            and master.dtype == torch.float32,
+            "Invalid master storage",
+        )
+
+        for a in (m, v):
+
+            require(
+                a.device == w.device
+                and a.dtype == torch.bfloat16,
+                "Invalid moment placement",
+            )
+
+        for a in (master, m, v):
+
+            require(
+                a.shape == w.shape
+                and a.is_contiguous(),
+                "Invalid optimizer state layout",
+            )
+
+        self._finite(master)
+        self._finite(m)
+        self._finite(v, nonnegative=True)
+
+    def _vote(self, error):
+
+        # All ranks must call step() in the same order.
+
+        if dist.is_initialized():
+
+            backend = dist.get_backend()
+
+            device = (
+                torch.device(
+                    "cuda", torch.cuda.current_device()
+                )
+                if backend == "nccl"
+                else torch.device("cpu")
+            )
+
+            flag = torch.tensor(
+                [int(error is None)],
+                dtype=torch.int32,
+                device=device,
+            )
+
+            dist.all_reduce(
+                flag,
+                op=dist.ReduceOp.MIN,
+            )
+
+            if not flag.item():
+
+                if error is not None:
+                    raise error
+
+                raise RuntimeError(
+                    "Optimizer preflight rejected by another rank"
+                )
+
+        elif error is not None:
+
+            raise error
+
+    def _prepare(self):
+
+        jobs = {"cpu": [], "cuda": []}
+        counts = {"cpu": 0, "cuda": 0}
+
+        devices = set()
+        identities = set()
+        regions = {}
+
+        for group in self.param_groups:
+
+            self._scalars(group, 1)
+
+            for p in group["params"]:
+
+                require(
+                    id(p) not in identities,
+                    "Duplicate optimizer parameter",
+                )
+
+                identities.add(id(p))
+
+                if p.grad is None:
+                    continue
+
+                w = local(p)
+                g = local(p.grad)
+
+                domain = w.device.type
+
+                require(
+                    domain in jobs,
+                    "Unsupported parameter device",
+                )
+
+                require(
+                    w.dtype == torch.bfloat16
+                    and g.dtype == torch.bfloat16,
+                    "Expected BF16 weight and gradient",
+                )
+
+                require(
+                    w.layout == torch.strided
+                    and g.layout == torch.strided
+                    and w.is_contiguous()
+                    and g.is_contiguous(),
+                    "Unsupported tensor layout",
+                )
+
+                require(
+                    w.shape == g.shape
+                    and w.device == g.device,
+                    "Weight/gradient layout mismatch",
+                )
+
+                if domain == "cuda":
+                    devices.add(w.device)
+
+                if w.numel():
+
+                    start = w.data_ptr()
+                    end = start + w.numel() * w.element_size()
+
+                    spans = regions.setdefault(
+                        str(w.device), []
+                    )
+
+                    for a, b in spans:
+
+                        require(
+                            end <= a or start >= b,
+                            "Overlapping parameter storage",
+                        )
+
+                    spans.append((start, end))
+
+                self._finite(w)
+                self._finite(g)
+
+                state = self.state.get(p)
+
+                if state:
+                    self._validate_state(w, state)
+
+                step = (
+                    state["step"] + 1
+                    if state else 1
+                )
+
+                scalars = self._scalars(group, step)
+
+                jobs[domain].append(
+                    (p, w, g, step, scalars)
+                )
+
+                counts[domain] += w.numel()
+
+        require(
+            len(devices) <= 1,
+            "Multiple CUDA devices in one rank",
+        )
+
+        for domain, count in counts.items():
+
+            counter = self.sr_counters[domain]
+
+            require(
+                0 <= counter <= UINT64_LIMIT,
+                "Invalid RNG counter",
+            )
+
+            require(
+                counter + count <= UINT64_LIMIT,
+                "RNG counter exhausted",
+            )
+
+        return jobs, counts
+
+    @torch.no_grad()
+    def _update_domain(self, domain, jobs):
+
+        t0 = time.perf_counter()
+
+        counter = self.sr_counters[domain]
+
+        seed = self.sr_seeds[domain]
+
+        chunks = 0
+        elements = 0
+
+        chunk_size = (
+            self.cpu_chunk_size
+            if domain == "cpu"
+            else self.gpu_chunk_size
+        )
+
+        for p, w, g, step, scalars in jobs:
+
+            state = self.state[p]
+
+            master = state["master"]
+
+            wf = w.view(-1)
+            gf = g.view(-1)
+
+            mf = master.view(-1)
+            af = state["exp_avg"].view(-1)
+            vf = state["exp_avg_sq"].view(-1)
+
+            n = w.numel()
+
+            for start in range(0, n, chunk_size):
+
+                end = min(start + chunk_size, n)
+                size = end - start
+                idx = slice(start, end)
+
+                if domain == "cpu":
+
+                    self._cpu_kernel(
+                        mf[idx].data_ptr(),
+                        gf[idx].data_ptr(),
+                        af[idx].data_ptr(),
+                        vf[idx].data_ptr(),
+                        wf[idx].data_ptr(),
+                        seed,
+                        counter,
+                        size,
+                        *scalars,
+                        self.cpu_threads,
+                    )
+
+                else:
+
+                    host = self._host_buffer[:size]
+                    gpu = self._gpu_buffer[:size]
+
+                    stream = torch.cuda.current_stream(
+                        w.device
+                    )
+
+                    # Pageable CPU master -> pinned staging.
+
+                    host.copy_(mf[idx])
+
+                    # Pinned staging -> CUDA scratch.
+
+                    gpu.copy_(
+                        host,
+                        non_blocking=True,
+                    )
+
+                    rc = self._cuda_kernel(
+                        gpu.data_ptr(),
+                        gf[idx].data_ptr(),
+                        af[idx].data_ptr(),
+                        vf[idx].data_ptr(),
+                        wf[idx].data_ptr(),
+                        seed,
+                        counter,
+                        size,
+                        *scalars,
+                        self.gpu_block_size,
+                        stream.cuda_stream,
+                    )
+
+                    require(
+                        rc == 0,
+                        f"CUDA kernel launch failed: {rc}",
+                    )
+
+                    # CUDA scratch -> pinned staging.
+
+                    host.copy_(
+                        gpu,
+                        non_blocking=True,
+                    )
+
+                    stream.synchronize()
+
+                    # Commit the FP32 master back to CPU.
+
+                    mf[idx].copy_(host)
+
+                counter += size
+                elements += size
+                chunks += 1
+
+            if n:
+
+                # Native pointer writes bypass PyTorch's
+                # normal in-place operation bookkeeping.
+
+                tensors = [
+                    w,
+                    state["master"],
+                    state["exp_avg"],
+                    state["exp_avg_sq"],
+                ]
+
+                if p is not w:
+                    tensors.append(p)
+
+                torch.autograd.graph.increment_version(
+                    tensors
+                )
+
+            # A parameter advances once, not once per chunk.
+            # Empty local shards also advance their logical
+            # step but consume no random counter positions.
+
+            state["step"] = step
+
+        return {
+            "counter": counter,
+            "elements": elements,
+            "chunks": chunks,
+            "seconds": time.perf_counter() - t0,
+        }
+
+    @torch.no_grad()
+    def step(self, closure=None):
+
+        require(
+            not self.poisoned,
+            "Optimizer is poisoned; reload a valid checkpoint",
+        )
+
+        loss = None
+
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        t0 = time.perf_counter()
+
+        error = None
+        jobs = counts = None
+
+        try:
+            jobs, counts = self._prepare()
+        except Exception as exc:
+            error = exc
+
+        # First collective: validation before any weight write.
+
+        self._vote(error)
+
+        validation_s = time.perf_counter() - t0
+
+        error = None
+
+        try:
+
+            if jobs["cuda"]:
+                self._ensure_cuda(
+                    jobs["cuda"][0][1].device
+                )
+
+            for group in jobs.values():
+                for p, *_ in group:
+                    self.init_state(p)
+
+        except Exception as exc:
+
+            error = exc
+
+        # Second collective: allocation must succeed on
+        # every rank before any rank starts updating.
+
+        self._vote(error)
+
+        allocation_s = (
+            time.perf_counter() - t0 - validation_s
+        )
+
+        update_start = time.perf_counter()
+
+        try:
+
+            if (
+                self.execution_mode == "overlap"
+                and jobs["cpu"]
+                and jobs["cuda"]
+            ):
+
+                device = self._gpu_device
+
+                stream = torch.cuda.current_stream(device)
+
+                stream.synchronize()
+
+                def cuda_job():
+
+                    with torch.no_grad():
+                        with torch.cuda.device(device):
+                            with torch.cuda.stream(stream):
+
+                                return self._update_domain(
+                                    "cuda", jobs["cuda"]
+                                )
+
+                with ThreadPoolExecutor(
+                    max_workers=1
+                ) as executor:
+
+                    future = executor.submit(cuda_job)
+
+                    cpu_result = self._update_domain(
+                        "cpu", jobs["cpu"]
+                    )
+
+                    gpu_result = future.result()
+
+            else:
+
+                cpu_result = self._update_domain(
+                    "cpu", jobs["cpu"]
+                )
+
+                gpu_result = self._update_domain(
+                    "cuda", jobs["cuda"]
+                )
+
+            if self._gpu_device is not None:
+
+                torch.cuda.current_stream(
+                    self._gpu_device
+                ).synchronize()
+
+            require(
+                cpu_result["elements"] == counts["cpu"]
+                and gpu_result["elements"] == counts["cuda"],
+                "Update coverage mismatch",
+            )
+
+            update_s = time.perf_counter() - update_start
+
+            # Conservative validation for integration.
+            # Its performance cost is measured separately.
+
+            audit_start = time.perf_counter()
+
+            for group in jobs.values():
+
+                for p, w, _, _, _ in group:
+
+                    self._finite(w)
+
+                    self._validate_state(
+                        w, self.state[p]
+                    )
+
+            audit_s = time.perf_counter() - audit_start
+
+            self.sr_counters["cpu"] = (
+                cpu_result["counter"]
+            )
+
+            self.sr_counters["cuda"] = (
+                gpu_result["counter"]
+            )
+
+        except BaseException:
+
+            # Native writes cannot be rolled back cheaply.
+            # Never continue training after a partial failure.
+
+            self.poisoned = True
+            raise
+
+        self.last_profile = {
+            "execution_mode": self.execution_mode,
+            "cpu": cpu_result,
+            "cuda": gpu_result,
+            "validation_seconds": validation_s,
+            "allocation_seconds": allocation_s,
+            "update_seconds": update_s,
+            "audit_seconds": audit_s,
+            "total_seconds": time.perf_counter() - t0,
+        }
+
+        return loss
+
+    def state_dict(self):
+
+        raise NotImplementedError(
+            "Rank-local checkpoint protocol pending K7.4"
+        )
+
+    def load_state_dict(self, state_dict):
+
+        raise NotImplementedError(
+            "Rank-local checkpoint protocol pending K7.4"
+        )

@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Read-only monitor and private final evidence collector. No worker launch or retry."""
+import argparse, contextlib, datetime, fcntl, hashlib, io, json, os, re, subprocess, sys, tarfile, time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+JOB_REL=Path('runs/master_adamw/tianbao_scale_v2_fast_1m6vde5g')
+RUN_NAME='post2516_real_lab_9kbfm2e_'
+SCRIPT='tianbao_post2516_real_lab.py'
+TERMINAL={'PASS','COMPLETE_WITH_LIMITATIONS','INTEGRITY_NOT_VERIFIED','FAIL','FAILED','FAILED_OR_INTERRUPTED'}
+LOCKS=('.tianbao_storage_only.lock','.tianbao_morning.lock','.tianbao_after1792.lock','.tianbao_scale.lock','.night_queue.lock','.tianbao_post2516_lab.lock','.tianbao_post2516_real_lab.lock')
+ALLOWED={'.json','.jsonl','.log','.txt','.csv','.md','.py','.sh','.cpp','.cc','.c','.cu','.cuh','.h','.hpp','.yaml','.yml'}
+
+def load(p):
+    try:return json.loads(p.read_text())
+    except (OSError,ValueError) as e:return {'read_error':str(e)}
+
+def processes(root):
+    hits=[]
+    for p in Path('/proc').glob('[0-9]*'):
+        try:
+            a=[x for x in (p/'cmdline').read_bytes().decode(errors='replace').split('\0') if x]
+            if not a or not ('python' in Path(a[0]).name or Path(a[0]).name=='torchrun'):continue
+            if any(x in a for x in ('--status','--watch','--self-test')):continue
+            cwd=Path(os.readlink(p/'cwd'))
+            if not any(Path(x).name==SCRIPT and (cwd/Path(x)).resolve()==root/SCRIPT for x in a[1:]):continue
+            role='worker' if any(x in a for x in ('--worker','--infer-worker')) else ('torchrun' if 'torch.distributed.run' in a else 'supervisor')
+            hits.append((int(p.name),role))
+        except (OSError,ValueError):continue
+    return sorted(hits)
+
+def logs(root,out):
+    found=[]
+    marker=str(out).encode()
+    for p in root.glob('tianbao_post2516_real_lab_*.log'):
+        if p.is_symlink() or not p.is_file():continue
+        try:
+            with p.open('rb') as f:
+                if marker in f.read(1024*1024):found.append(p)
+        except OSError:pass
+    return sorted(found,key=lambda p:p.stat().st_mtime)
+
+def tail(p,n=10):
+    try:
+        with p.open('rb') as f:
+            f.seek(max(0,p.stat().st_size-65536));s=f.read().decode(errors='replace')
+        for line in s.splitlines()[-n:]:print(line[:500])
+    except OSError as e:print('LOG_READ:',e)
+
+def status(root,out):
+    s=load(out/'state.json');print('RUN',out);print(json.dumps(s,ensure_ascii=False,indent=2))
+    ps=processes(root);st=s.get('status')
+    if ps:print('ASSESSMENT: ACTIVE; terminal state with live process means teardown may still be running.' if st in TERMINAL else 'ASSESSMENT: ACTIVE; inspect I/O, CPU and logs below.')
+    elif st in TERMINAL:print('ASSESSMENT: TERMINAL; no matching live worker/supervisor. Ready for pack.')
+    else:print('ASSESSMENT: NO_LIVE_PROCESS; nonterminal/missing state is incomplete, not success. Pack as interrupted.')
+    for pid,role in ps:
+        p=Path('/proc')/str(pid);print('\nPROCESS',pid,role)
+        subprocess.run(['ps','-p',str(pid),'-o','pid,ppid,etime,stat,%cpu,rss,wchan:24,args'],check=False)
+        try:
+            print('IO_BYTES', (p/'io').read_text().strip().replace('\n',' | '))
+            for fd in sorted((p/'fd').iterdir()):
+                try:
+                    target=os.readlink(fd);q=Path(target)
+                    if not q.is_absolute() or not q.is_file():continue
+                    if q.suffix not in ('.bin','.safetensors','.zip','.jsonl','.json','.log','.so','.py'):continue
+                    pos=re.search(r'^pos:\s*(\d+)',(p/'fdinfo'/fd.name).read_text(),re.M)
+                    print('OPEN',fd.name, 'offset='+ (pos.group(1) if pos else '?'), 'size='+str(q.stat().st_size),target)
+                except OSError:continue
+        except OSError as e:print('PROC_READ:',e)
+    for p in logs(root,out)[-1:]:print('\nSUPERVISOR_LOG',p);tail(p)
+    if isinstance(s.get('active'),str) and Path(s['active']).name==s['active']:
+        d=out/s['active'];print('\nACTIVE_WORKER_LOG',d/'worker.log');tail(d/'worker.log',6)
+        for p in sorted(d.glob('events_rank*.jsonl')):print('EVENT_FILE',p.name,p.stat().st_size,'bytes',datetime.datetime.fromtimestamp(p.stat().st_mtime).isoformat())
+    if (out/'corpus_report.json').exists():print('\nCORPUS_REPORT',json.dumps(load(out/'corpus_report.json'),ensure_ascii=False))
+    print('BUILTIN_ARCHIVE', (out/'evidence.tar.gz').is_file())
+
+def sha(p):
+    h=hashlib.sha256()
+    with p.open('rb') as f:
+        for b in iter(lambda:f.read(4*1024**2),b''):h.update(b)
+    return h.hexdigest()
+
+def collect(root,out,model):
+    job=root/JOB_REL;run=job/'morning_long_recover_nsipeazy/training';ck=run/'ckpt_002516';close=job/'closeout_unlimited_2n_1xmuq';prior=job/'post2516_lab_a76twhtb';paths={};missing=[];excluded=[]
+    def add(p,name=None,required=False):
+        p=Path(p)
+        if not p.is_file() or p.is_symlink():
+            if required:missing.append(str(p))
+            return
+        # Never follow symlinked ancestors outside intended roots.
+        if not (p.resolve().is_relative_to(root) or p.resolve().is_relative_to(model)):excluded.append(str(p));return
+        if name is None:name=str(p.relative_to(root)) if p.is_relative_to(root) else 'model_metadata/'+str(p.relative_to(model))
+        if name in paths and paths[name]!=p:raise RuntimeError('ARCHIVE_NAME_COLLISION '+name)
+        paths[name]=p
+    def tree(base):
+        if not base.is_dir():missing.append(str(base));return
+        for p in sorted(base.rglob('*')):
+            if p.is_symlink():excluded.append(str(p));continue
+            if not p.is_file():continue
+            if p.suffix in ALLOWED or p.name=='evidence.tar.gz':add(p)
+            else:excluded.append(str(p))
+    tree(out);tree(prior)
+    for name in ('state.json','closeout_summary.json','evidence.tar.gz'):add(close/name,required=True)
+    for p in sorted(close.glob('train_*/training_report.json')):add(p)
+    for p in sorted(close.glob('train_*/loss_curve.jsonl')):add(p)
+    for name in ('manifest.json','rank0.json','rank1.json'):add(ck/name,required=True)
+    for name in ('source_manifest.json','schedule.json','train_B.py'):add(run/name,required=True)
+    for name in ('admission.json','admission_report.json'):add(job/name)
+    for name in ('fft_export_report.json','model.safetensors.index.json','config.json','generation_config.json'):add(model/name,required=name in ('fft_export_report.json','model.safetensors.index.json','config.json'))
+    for pat in ('tianbao_*.py','tonight_train*.py','night_long_sft.py','night_status.py','g10*.py','k[0-9]*.py','eval_fft792_compare.py','export_fft*.py','env_dual3090.sh','tianbao_post2516*.log','tianbao_closeout_unlimited_*.log','post2516_readonly_audit.json'):
+        for p in root.glob(pat):add(p)
+    # Actual pinned native source and Python dependencies, not weight or dataset binaries.
+    manifest=load(run/'source_manifest.json')
+    for name in manifest:
+        p=Path(name)
+        if p.is_absolute() and p.is_relative_to(root) and p.suffix in {'.py','.c','.cc','.cpp','.cu','.cuh','.h','.hpp','.sh'}:add(p)
+    add(Path(__file__).resolve(),name='collector/tianbao_final_collect.py',required=True)
+    return paths,missing,excluded
+
+def pack(root,out,model):
+    # Do not start GPU work. Hold cooperating locks for snapshot, even after early failure.
+    os.umask(0o077)
+    with contextlib.ExitStack() as stack:
+        if processes(root):raise RuntimeError('RUN_STILL_ACTIVE: do not pack yet')
+        for name in LOCKS:
+            p=root/'runs/master_adamw'/name
+            f=stack.enter_context(p.open('a+b'));fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if processes(root):raise RuntimeError('RUN_STILL_ACTIVE')
+        state=load(out/'state.json');paths,missing,excluded=collect(root,out,model)
+        stamp=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f');dest=root/f'TianBao_FINAL_PRIVATE_{stamp}.tar.gz';tmp=dest.with_suffix('.gz.tmp')
+        if dest.exists() or tmp.exists():raise RuntimeError('DESTINATION_EXISTS')
+        print('PACKING',len(paths),'files',flush=True)
+        inventory={}
+        for name,p in sorted(paths.items()):inventory[name]={'size':p.stat().st_size,'sha256':sha(p)}
+        meta={'snapshot_time':datetime.datetime.now().astimezone().isoformat(),'run':str(out),'recorded_state':state,'classification':'TERMINAL_RECORDED' if state.get('status') in TERMINAL else 'INTERRUPTED_OR_STATE_MISSING','no_live_matching_processes':True,'missing_expected_files':missing,'excluded_non_evidence_files':excluded,'notes':['PRIVATE: raw logs and selected trial token IDs may contain corpus content. Review before sharing.','No weights, rank binary tensors, raw source corpora, or full original training plan included.','Official full hash verification is the recorded result from the lab, not a new full scan by this collector.','No experiment restarted or resumed.'],'files':inventory}
+        b=(json.dumps(meta,ensure_ascii=False,indent=2)+'\n').encode()
+        try:
+            with tarfile.open(tmp,'x:gz',compresslevel=3) as t:
+                for name,p in sorted(paths.items()):t.add(p,arcname=name,recursive=False)
+                ti=tarfile.TarInfo('FINAL_INVENTORY.json');ti.size=len(b);ti.mode=0o600;t.addfile(ti,io.BytesIO(b))
+            os.chmod(tmp,0o600)
+            with tarfile.open(tmp,'r:gz') as t:
+                seen=set()
+                for member in t:
+                    if member.name in seen or not member.isfile():raise RuntimeError('ARCHIVE_MEMBER '+member.name)
+                    seen.add(member.name);f=t.extractfile(member);h=hashlib.sha256()
+                    for block in iter(lambda:f.read(4*1024**2),b''):h.update(block)
+                    expected=hashlib.sha256(b).hexdigest() if member.name=='FINAL_INVENTORY.json' else inventory[member.name]['sha256']
+                    if h.hexdigest()!=expected:raise RuntimeError('ARCHIVE_CONTENT_HASH '+member.name)
+                if seen!=set(inventory)|{'FINAL_INVENTORY.json'}:raise RuntimeError('ARCHIVE_MEMBER_SET')
+            if processes(root):raise RuntimeError('RUN_REAPPEARED')
+            os.replace(tmp,dest)
+        except BaseException:
+            print('PACK_NOT_COMMITTED; partial archive if present:',tmp,file=sys.stderr);raise
+        print('FINAL_PACKAGE',dest);print('BYTES',dest.stat().st_size);print('SHA256',sha(dest));print('CLASSIFICATION',meta['classification']);print('MISSING_EXPECTED',json.dumps(missing,ensure_ascii=False));print('PACK_COMPLETE_NO_MORE_EXPERIMENTS')
+
+def main():
+    ap=argparse.ArgumentParser();g=ap.add_mutually_exclusive_group(required=True);g.add_argument('--status',action='store_true');g.add_argument('--pack',action='store_true');a=ap.parse_args();root=ROOT;out=root/JOB_REL/RUN_NAME;model=Path.home()/'models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516'
+    if not out.is_dir() or out.is_symlink():raise RuntimeError('RUN_DIRECTORY_MISSING '+str(out))
+    if a.status:status(root,out)
+    else:pack(root,out,model)
+
+if __name__=='__main__':
+    try:main()
+    except (OSError,RuntimeError,ValueError) as e:print('STOP:',e,file=sys.stderr);sys.exit(1)

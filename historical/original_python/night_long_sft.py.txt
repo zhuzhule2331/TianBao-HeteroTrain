@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Long-run continuation of the proven TT_RAW_V1 SFT pilot. No unapproved data."""
+import argparse, collections, fcntl, hashlib, json, math, os, pathlib, random, re, shutil, signal, subprocess, sys, tempfile, time, traceback, unicodedata
+P=pathlib.Path
+ROOT=P(__file__).resolve().parent
+FIX_SHA='cba741505b5694205a8c48efc8576b60553341f60d2e1ee62ea052e173498dc3'
+PILOT='tonight_real_sft__cq5dnq9'
+PARAMS=8189195264; GIB=2**30; CK_BYTES=PARAMS*10
+COUNTS={'cpu':2551026176,'cuda':1543571456}
+EVENTS=('night_input','night_native','fixed_batch_loss','optimizer_step','master_state_audit_passed','step_cleanup')
+
+def need(ok,msg):
+    if not ok: raise RuntimeError(msg)
+def digest(p):
+    h=hashlib.sha256()
+    with P(p).open('rb') as f:
+        for b in iter(lambda:f.read(8*2**20),b''):h.update(b)
+    return h.hexdigest()
+need(digest(ROOT/'tonight_train_fix1.py')==FIX_SHA,'FIX1_HASH')
+import tonight_train_fix1 as old
+read=old.read;save=old.save
+
+def ck_meta(ck,run,step=None,full=False):
+    ck=P(ck);run=P(run);m=read(ck/'manifest.json')
+    n=m['step'];need(type(n)==int and n>0 and (step is None or n==step),'CK_STEP')
+    need(m['format']=='TT_RAW_V1' and m['complete'] is True and m['world']==2,'CK_MANIFEST')
+    need(m['source_sha256']==digest(run/'train_B.py') and m['plan_sha256']==digest(run/'plan.json'),'CK_BINDING')
+    need([e['rank'] for e in m['files']]==[0,1],'CK_RANKS')
+    for r,e in enumerate(m['files']):
+        mp=ck/f'rank{r}.json';bp=ck/f'rank{r}.bin';d=read(mp)
+        need(digest(mp)==e['metadata_sha256'],'CK_META_HASH')
+        need(d['step']==n and d['rank']==r and d['world']==2 and len(d['entries'])==1596,'CK_META')
+        need(bp.stat().st_size==e['size']==d['size']==CK_BYTES//2,'CK_SIZE')
+        need(d['sha256']==e['sha256'] and d['counters']=={k:v*n for k,v in COUNTS.items()},'CK_COUNTERS')
+        if full:need(digest(bp)==e['sha256'],'CK_BIN_HASH')
+    return n
+
+def norm(s):return ''.join(unicodedata.normalize('NFKC',s).casefold().split())
+def load_jsonl(p):return [json.loads(l) for l in P(p).read_text().splitlines() if l.strip()]
+
+def schedule(pool,epochs,seed):
+    # No replacement within an epoch; an odd-sized pool omits a different row
+    # each epoch (deterministic rotation) so a two-rank step is always complete.
+    order=sorted(pool,key=lambda x:x['source_row']);rng=random.Random(seed);result=[];summary=[]
+    for ep in range(1,epochs+1):
+        batch=order.copy()
+        if len(batch)%2:batch.pop((ep-1)%len(batch))
+        rng.shuffle(batch)
+        result.extend(dict(x,epoch=ep) for x in batch)
+        summary.append({'epoch':ep,'samples':len(batch),'target_tokens':sum(len(x['ids'])-x['start'] for x in batch)})
+    return result,summary
+
+def build_plan(root,pilot,out,epochs):
+    from transformers import AutoTokenizer
+    orig=read(pilot/'plan.json');data=root/'data_ready/persona_identity_v4_sft.jsonl'
+    need(P(orig['data_path']).resolve()==data.resolve() and digest(data)==orig['data_sha256'],'PILOT_DATA_IDENTITY')
+    rows=load_jsonl(data);need(len(rows)==258 and len(orig['rows'])==60,'V4_OR_PILOT_COUNT')
+    held=root/'data_ready/persona_identity_v3_heldout.jsonl';behavior=root/'tianbao_behavior_eval_50.jsonl'
+    need(digest(held)=='d7dae5821944b51f6b805439ba44e81bae295911b2ae7b8e81d550320c39b68d','HELDOUT_HASH')
+    need(digest(behavior)=='3a965e65571df2405c66ed4fa104d02978a9e47d8cc157424d2f9862eb0a844d','BEHAVIOR_HASH')
+    excluded={norm(x['question']) for p in (held,behavior) for x in load_jsonl(p)}
+    tok=AutoTokenizer.from_pretrained(str(old.MODEL),trust_remote_code=True,local_files_only=True)
+    pool=[];seen=set();rejected=collections.Counter();multi=0;identity=0;changed_system=0
+    # Keep historical technical identity factual for this full-parameter run.
+    stale='语言模块使用QLoRA进行人格微调。';replacement='语言模块基于MiniCPM-o 4.5进行人格微调。'
+    for i,row in enumerate(rows,1):
+        msgs=row.get('messages');
+        if not isinstance(msgs,list) or not all(isinstance(m,dict) and isinstance(m.get('content'),str) and m['content'].strip() and m.get('role') in ('system','user','assistant') for m in msgs):rejected['schema']+=1;continue
+        roles=[m['role'] for m in msgs];turns=roles[1:] if roles and roles[0]=='system' else roles
+        if len(turns)<2 or len(turns)%2 or turns!=['user','assistant']*(len(turns)//2):rejected['roles']+=1;continue
+        if any(norm(m['content']) in excluded for m in msgs if m['role']=='user'):rejected['exact_eval_question']+=1;continue
+        if any(re.search(r'(?i)\b(?:q?lora)\b',m['content']) for m in msgs if m['role']=='assistant'):rejected['historical_adapter_claim']+=1;continue
+        fixed=[dict(m,content=m['content'].replace(stale,replacement)) if m['role']=='system' else dict(m) for m in msgs]
+        key=tuple((m['role'],norm(m['content'])) for m in fixed)
+        if key in seen:rejected['exact_duplicate']+=1;continue
+        try:
+            prefix=tok.apply_chat_template(fixed[:-1],tokenize=True,add_generation_prompt=True,enable_thinking=False)
+            ids=tok.apply_chat_template(fixed,tokenize=True,add_generation_prompt=False,enable_thinking=False)
+        except Exception:rejected['template_error']+=1;continue
+        if not isinstance(ids,list) or not isinstance(prefix,list) or ids[:len(prefix)]!=prefix:rejected['prefix_mismatch']+=1;continue
+        # Preserve the pilot's 64 supervised-token upper bound and no truncation.
+        if not (1<=len(prefix)<len(ids)<=2048 and len(ids)-len(prefix)<=64):rejected['length_or_target']+=1;continue
+        seen.add(key);multi+=len(turns)>2;identity+=any(s in fixed[-1]['content'] for s in ('阗宝','MiniCPM','Agent 0.3'));changed_system+=fixed!=msgs
+        pool.append(dict(ids=ids,start=len(prefix),source_row=i))
+    need(len(pool)>=80,'TOO_FEW_ELIGIBLE_V4_ROWS')
+    new,summary=schedule(pool,epochs,20261129)
+    plan=dict(orig,rows=orig['rows']+new,continuation_from=30,epochs=epochs,seed=20261129,epoch_summary=summary,new_pool=len(pool),new_rejected=dict(rejected),new_multiturn=multi,new_identity_keyword_answers=identity,system_fact_updated=changed_system,eval_sha256={str(p):digest(p) for p in (held,behavior)},supervision='final_assistant_only',max_target=64)
+    need(digest(data)==orig['data_sha256'],'DATA_CHANGED')
+    save(out/'plan.json',plan)
+    print('DATA_PLAN',json.dumps({k:v for k,v in plan.items() if k!='rows'},ensure_ascii=False),flush=True)
+    return plan
+
+def restore_if_requested(model,opt,device):
+    import torch.distributed as dist
+    source=P(os.environ['TT_RESUME']);out=P(os.environ['TT_OUT']);rank=dist.get_rank()
+    origin=source.parent
+    if origin!=out:
+        # Only the specifically pinned prior run may supply a foreign checkpoint.
+        need(origin.resolve()==(ROOT/'runs/master_adamw'/PILOT).resolve(),'FOREIGN_CHECKPOINT')
+        previous=read(origin/'plan.json');current=read(out/'plan.json')
+        need(current['rows'][:len(previous['rows'])]==previous['rows'] and len(previous['rows'])==60,'PLAN_PREFIX')
+        need((out/'train_B.py').read_text()==(origin/'train_B.py').read_text().replace('import tonight_train_fix1 as _tt','import night_long_sft as _tt',1),'WORKER_SOURCE_DIFF')
+        # The original restore verifies the original plan/source binding, all
+        # bytes, optimizer contract and RNG before returning. Never relabel it.
+        keep={k:os.environ[k] for k in ('TT_OUT','TT_PLAN')}
+        try:
+            os.environ.update(TT_OUT=str(origin),TT_PLAN=str(origin/'plan.json'))
+            step=old.restore_if_requested(model,opt,device)
+        finally:os.environ.update(keep)
+    else:step=old.restore_if_requested(model,opt,device)
+    def marker():
+        save(P(os.environ['NIGHT_TRIAL'])/f'restored_rank{rank}.json',dict(rank=rank,step=step,source=str(source),counters=opt.sr_counters.copy(),manifest_sha256=digest(source/'manifest.json')))
+    old.collective(marker,'LONG_RESTORE_MARKER')
+    return step
+
+def checkpoint_if_due(model,opt,device,step,total):
+    import torch.distributed as dist
+    root=P(os.environ['TT_OUT']);interval=int(os.environ['TT_INTERVAL'])
+    if step!=total and step%interval:return
+    old.checkpoint_if_due(model,opt,device,step,total)
+    def retention():
+        if dist.get_rank()!=0:return
+        # Only prune committed checkpoints in this new run after validating the
+        # newest commit. The original pilot and incomplete folders are untouched.
+        newest=root/f'ckpt_{step:06d}';ck_meta(newest,root,step)
+        good=[]
+        for p in sorted(root.glob('ckpt_*')):
+            if re.fullmatch(r'ckpt_\d{6}',p.name) and p.is_dir() and not p.is_symlink() and (p/'manifest.json').is_file():
+                good.append((ck_meta(p,root),p))
+        good.sort();need(good[-1][1]==newest,'RETENTION_ORDER')
+        for n,p in good[:-2]:
+            print('RETENTION_REMOVE_OWN_OLD_CHECKPOINT',p,flush=True)
+            shutil.rmtree(p);old.fsdir(root)
+    old.collective(retention,'LONG_RETENTION')
+
+def check_phase(out,phase,start,end,source,source_hash):
+    losses=[]
+    for r in (0,1):
+        d=read(phase/f'restored_rank{r}.json')
+        need(d==dict(rank=r,step=start,source=str(source),counters={k:v*start for k,v in COUNTS.items()},manifest_sha256=source_hash),'RESTORE_RECORD')
+        events=load_jsonl(phase/f'events_rank{r}.jsonl')
+        for event in EVENTS:
+            subset=[x for x in events if x['event']==event]
+            need([x['step'] for x in subset]==list(range(start+1,end+1)),f'PHASE_STEPS {r} {event}')
+            if event=='night_native':need(all(x['counters']=={k:v*x['step'] for k,v in COUNTS.items()} for x in subset),'SR_COUNTERS')
+            if event=='optimizer_step':need(all(x['global_gradient_elements']==PARAMS for x in subset),'GRAD_COVERAGE')
+            if event=='master_state_audit_passed':need(all(x['global_master_elements']==PARAMS for x in subset),'MASTER_COVERAGE')
+            if event=='fixed_batch_loss':
+                need(all(math.isfinite(x['global_token_loss']) and x['global_supervised_tokens']>0 for x in subset),'LOSS_FINITE')
+                if r==0:losses=subset
+        success=[x for x in events if x['event']=='FSDP2_SR_MASTER_ADAMW_SUCCESS']
+        need(len(success)==1 and success[0]['steps']==end and success[0]['checkpoint_saved'] is True,'WORKER_SUCCESS')
+    return dict(steps=end-start,target_tokens=sum(x['global_supervised_tokens'] for x in losses),token_weighted_loss=sum(x['global_token_loss']*x['global_supervised_tokens'] for x in losses)/sum(x['global_supervised_tokens'] for x in losses))
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--epochs',type=int,default=6);ap.add_argument('--interval',type=int,default=100);ap.add_argument('--hours',type=float,default=16);ap.add_argument('--resume-run',type=P);a=ap.parse_args()
+    need(__debug__ and 1<=a.epochs<=6 and 30<=a.interval<=200 and 1<=a.hours<=24,'ARGS')
+    need(os.environ.get('TT_ENV_LOADED')=='1','LOAD_ENV_DUAL3090')
+    runs=ROOT/'runs/master_adamw';pilot=runs/PILOT
+    lock=(runs/'.night_queue.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    out=a.resume_run.resolve() if a.resume_run else P(tempfile.mkdtemp(prefix='night_long_sft_',dir=runs))
+    need(out.parent==runs and out.name.startswith('night_long_sft_'),'RUN_PATH')
+    print('RUN_DIR',out,flush=True)
+    # Never overwrite a report or phase from an earlier attempt.
+    attempt=P(tempfile.mkdtemp(prefix='attempt_',dir=out));report=dict(status='FAIL',scope='LONG_V4_TEXT_SFT_CONTINUATION',production_promoted=False,validation_tested=False)
+    proc=None
+    def interrupted(sig,frame):raise InterruptedError(f'SIGNAL_{sig}')
+    signal.signal(signal.SIGTERM,interrupted);signal.signal(signal.SIGINT,interrupted)
+    try:
+        verified=read(pilot/'source_manifest.json');need(all(digest(p)==h for p,h in verified.items()),'PILOT_SOURCE_CHANGED')
+        ck_meta(pilot/'ckpt_000030',pilot,30)
+        base=runs/old.BASE;worker=(pilot/'train_B.py').read_text();need(worker==old.patch((base/'perf_B.py').read_text()),'PILOT_WORKER_CONTRACT')
+        needle='import tonight_train_fix1 as _tt';need(worker.count(needle)==1,'WORKER_IMPORT');worker=worker.replace(needle,'import night_long_sft as _tt',1);compile(worker,'<long-worker>','exec')
+        if a.resume_run:
+            plan=read(out/'plan.json');settings=read(out/'settings.json');need(settings['interval']==a.interval and plan['epochs']==a.epochs,'RESUME_SETTINGS');need((out/'train_B.py').read_text()==worker,'RESUME_WORKER');need(all(digest(p)==h for p,h in read(out/'source_manifest.json').items()),'LONG_SOURCE_CHANGED')
+        else:
+            (out/'train_B.py').write_text(worker);plan=build_plan(ROOT,pilot,out,a.epochs);save(out/'settings.json',dict(interval=a.interval,lr=1e-5,epochs=a.epochs))
+        total=len(plan['rows'])//2;need(30<total<=10000 and len(plan['rows'])==2*total,'TOTAL_STEPS')
+        need(plan['rows'][:60]==read(pilot/'plan.json')['rows'],'PLAN_PREFIX')
+        need(digest(plan['data_path'])==plan['data_sha256'],'V4_DATA_CHANGED')
+        need(all(digest(p)==h for p,h in plan['eval_sha256'].items()),'EVAL_DATA_CHANGED')
+        verified.update({str(p):digest(p) for p in (P(__file__).resolve(),out/'train_B.py',out/'plan.json',out/'settings.json')})
+        if not a.resume_run:save(out/'source_manifest.json',verified)
+        candidates=[]
+        for p in sorted(out.glob('ckpt_*')):
+            if re.fullmatch(r'ckpt_\d{6}',p.name) and p.is_dir():
+                if (p/'manifest.json').is_file():candidates.append((ck_meta(p,out),p))
+                else:print('INCOMPLETE_CHECKPOINT_PRESERVED',p,flush=True)
+        start,source=max(candidates) if candidates else (30,pilot/'ckpt_000030')
+        need(start<total,'ALREADY_AT_TARGET_CHECKPOINT_NO_RETRAIN')
+        # Refuse to collide with incomplete checkpoint directories on restart.
+        due={total,*range(((start//a.interval)+1)*a.interval,total+1,a.interval)}
+        need(not any((out/f'ckpt_{s:06d}').exists() for s in due),'FUTURE_CHECKPOINT_DIRECTORY_EXISTS_PRESERVE_AND_RENAME_MANUALLY')
+        # At most 3 new checkpoints temporarily coexist. Old pilot not pruned.
+        needed=min(len(due),max(1,3-len(candidates)))*CK_BYTES+8*GIB
+        need(shutil.disk_usage(out).free>=needed,'DISK_HEADROOM '+str(round(needed/GIB,2)))
+        print('TRAIN_PLAN',json.dumps(dict(start=start,total=total,remaining=total-start,interval=a.interval,required_free_gib=round(needed/GIB,2),hours=a.hours)),flush=True)
+        need(digest(ROOT/'g10b6_real_preflight_shadow_cpu.py')=='7b67a22f867bfded2490da12c9a5670b35c8e1d29c3972ce0cadcb656be6bd00','B6_HASH')
+        need(digest(ROOT/'g10c1_master_audit_batch.py')=='70565de439e026c5ac38ff6765d9707e668dfa591697611548b4725bea35bb1a','C1_HASH')
+        import g10b6_real_preflight_shadow_cpu as b6
+        import g10c1_master_audit_batch as c1
+        def find_lib(name,h):
+            hits=[P(p) for p,v in verified.items() if P(p).name==name and v==h];need(len(hits)>=1,'LIB_MANIFEST '+name);return str(hits[0])
+        k4=find_lib('libsr_adamw_cpu_k4a.so',b6.K4HASH);k62=find_lib('libsr_adamw_cuda_k6_2.so','223dba35594d7f88ecb3a14692b13f1974d3a0d421dce5a3773c9b9872b93236')
+        snap=c1.gpu_snapshot();uuids=[r['uuid'] for r in snap];mem=old.training_guard(snap,True,uuids);need(mem>=75 and all(r['free']>=20480 for r in snap),'STARTUP_HEADROOM')
+        env={k:v for k,v in os.environ.items() if not k.startswith('NCCL_')}
+        env.update(read(pilot/'communication_env.json'))
+        env.update(OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',NIGHT_ARM='B',NIGHT_TRIAL=str(attempt),K4A_LIB=k4,K62_LIB=k62,TT_OUT=str(out),TT_PLAN=str(out/'plan.json'),TT_INTERVAL=str(a.interval),TT_RESUME=str(source),PYTHONDONTWRITEBYTECODE='1',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',V54E2B1_RUN_DIR=str(out))
+        env.pop('PYTHONOPTIMIZE',None);env.pop('NCCL_DEBUG_FILE',None)
+        for k,v in b6.DIRS.items():env[k]=str(runs/v)
+        env['PYTHONPATH']=os.pathsep.join([str(ROOT),str(base)]+[str(runs/v) for v in b6.DIRS.values()])
+        source_hash=digest(source/'manifest.json');save(attempt/'launch.json',dict(start=start,total=total,source=str(source),source_manifest_sha256=source_hash))
+        cmd=[sys.executable,'-m','torch.distributed.run','--standalone','--nproc_per_node=2','--max_restarts=0',str(out/'train_B.py'),'--model',str(old.MODEL),'--steps',str(total),'--length','2048','--gpu-layers','16','--lr','1e-5']
+        with (attempt/'worker.log').open('x') as log,(attempt/'resources.jsonl').open('x') as resources:
+            proc=subprocess.Popen(cmd,env=env,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+            t=time.monotonic();last_warn=0
+            while proc.poll() is None:
+                s=c1.gpu_snapshot();mem=old.training_guard(s,False,uuids);now=time.monotonic()
+                resources.write(json.dumps(dict(time=time.time(),gpu=s,host_available_gib=mem))+'\n');resources.flush()
+                if max(r['temp'] for r in s)>=85 and now-last_warn>=60:print('GPU_HIGH_TEMP_WARNING',s,flush=True);last_warn=now
+                need(now-t<a.hours*3600,'WALL_TIME_LIMIT_LAST_COMMITTED_CHECKPOINT_PRESERVED');time.sleep(2)
+            need(proc.returncode==0,'WORKER_FAILED '+str(proc.returncode));proc=None
+        ck=out/f'ckpt_{total:06d}';ck_meta(ck,out,total)
+        stats=check_phase(out,attempt,start,total,source,source_hash)
+        need(all(digest(p)==h for p,h in verified.items()),'SOURCE_CHANGED')
+        report.update(status='PASS',start_step=start,final_step=total,final_checkpoint=str(ck),restore_verified=True,attempt_stats=stats)
+    except BaseException as e:
+        report['error']=repr(e);traceback.print_exc()
+        if proc is not None and proc.poll() is None:
+            try:os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+            except ProcessLookupError:pass
+    finally:
+        save(attempt/'report.json',report);print('REPORT',attempt/'report.json',json.dumps(report),flush=True)
+    return 0 if report['status']=='PASS' else 1
+if __name__=='__main__':sys.exit(main())

@@ -1,0 +1,182 @@
+[
+  {
+    "candidate": "historical/original_python/master_adamw_heterogeneous.py.txt",
+    "source_file": "master_adamw_heterogeneous.py",
+    "source_sha256": "7c3c4f44b2791bafd270a43a07d5126387c8455ea0553c08852a1f13e9c42048",
+    "candidate_sha256": "7c3c4f44b2791bafd270a43a07d5126387c8455ea0553c08852a1f13e9c42048",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/master_adamw_heterogeneous.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/master_adamw_heterogeneous_v2.py.txt",
+    "source_file": "master_adamw_heterogeneous_v2.py",
+    "source_sha256": "1eb25a1915bbd7a84c0f4d1abb4fd4a920b81c255f80451e16d6f2ab01d368bc",
+    "candidate_sha256": "1eb25a1915bbd7a84c0f4d1abb4fd4a920b81c255f80451e16d6f2ab01d368bc",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/master_adamw_heterogeneous_v2.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tonight_train_fix1.py.txt",
+    "source_file": "tonight_train_fix1.py",
+    "source_sha256": "cba741505b5694205a8c48efc8576b60553341f60d2e1ee62ea052e173498dc3",
+    "candidate_sha256": "520a9937a08b00bc9b6edc7780dfe39cfb955ec9b63bd970cee77a29520c1c88",
+    "changed": true,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tonight_train_fix1.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/night_long_sft.py.txt",
+    "source_file": "night_long_sft.py",
+    "source_sha256": "21fa0abc79b7db3f723bdb9679d937a22c83052c08c80cc28f4c4e7a76c68682",
+    "candidate_sha256": "21fa0abc79b7db3f723bdb9679d937a22c83052c08c80cc28f4c4e7a76c68682",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/night_long_sft.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_closeout_unlimited.py.txt",
+    "source_file": "tianbao_closeout_unlimited.py",
+    "source_sha256": "a366235b60d63f5175cd9363b7892c211d9d8a883c5113e7662482d73a1102d6",
+    "candidate_sha256": "a366235b60d63f5175cd9363b7892c211d9d8a883c5113e7662482d73a1102d6",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_closeout_unlimited.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_resume1900_headroom.py.txt",
+    "source_file": "tianbao_resume1900_headroom.py",
+    "source_sha256": "a04f44e3c28fe9d1eac0c47bcdf5992c38033a193dc4de4e0c5564bfeaeecaa2",
+    "candidate_sha256": "a04f44e3c28fe9d1eac0c47bcdf5992c38033a193dc4de4e0c5564bfeaeecaa2",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_resume1900_headroom.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_post2516_readonly_audit.py.txt",
+    "source_file": "tianbao_post2516_readonly_audit.py",
+    "source_sha256": "ea05a91aab6ae060c62983a4446d549c8b30ba09a6558664aebc59be384685a6",
+    "candidate_sha256": "ea05a91aab6ae060c62983a4446d549c8b30ba09a6558664aebc59be384685a6",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_post2516_readonly_audit.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_post2516_real_lab.py.txt",
+    "source_file": "tianbao_post2516_real_lab.py",
+    "source_sha256": "27f5f1e9aaa50a364236d38cdfd40ac3b8a59d8acf5a4609a63059d86379f098",
+    "candidate_sha256": "27f5f1e9aaa50a364236d38cdfd40ac3b8a59d8acf5a4609a63059d86379f098",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_post2516_real_lab.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_post2516_lab.py.txt",
+    "source_file": "tianbao_post2516_lab.py",
+    "source_sha256": "8ad3b6c5fdd29857069b016b78e173e866b250d5b2824e6f2cea2d461a9a0805",
+    "candidate_sha256": "8ad3b6c5fdd29857069b016b78e173e866b250d5b2824e6f2cea2d461a9a0805",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_post2516_lab.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/tianbao_final_collect.py.txt",
+    "source_file": "tianbao_final_collect.py",
+    "source_sha256": "6999cef33156bce322911dd66785af2a0c19b25265b3e5af0c5c3721d61bac34",
+    "candidate_sha256": "6999cef33156bce322911dd66785af2a0c19b25265b3e5af0c5c3721d61bac34",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/tianbao_final_collect.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/final_train_B.py.txt",
+    "source_file": "train_B.py",
+    "source_sha256": "f6933ac6ac38ef6b2fc579749dd0ee810947487edc128a59137cb49cff02ad3c",
+    "candidate_sha256": "f6933ac6ac38ef6b2fc579749dd0ee810947487edc128a59137cb49cff02ad3c",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/final_train_B.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/night_optimizer.py.txt",
+    "source_file": "night_optimizer.py",
+    "source_sha256": "f0651a9c40f67aad01625e3c3a8eae9998af5fcf6180239ab0cc382aaeab14a2",
+    "candidate_sha256": "f0651a9c40f67aad01625e3c3a8eae9998af5fcf6180239ab0cc382aaeab14a2",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/night_optimizer.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/validation_backend.py.txt",
+    "source_file": "validation_backend.py",
+    "source_sha256": "cf9756a2a39f39a67a3af2461bce1fa367435b597d2735333d830d5a60af0bb3",
+    "candidate_sha256": "cf9756a2a39f39a67a3af2461bce1fa367435b597d2735333d830d5a60af0bb3",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/validation_backend.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/validation_cuda_backend.py.txt",
+    "source_file": "validation_cuda_backend.py",
+    "source_sha256": "3e04f2fb3611478a9019a1ac51cf448dd2fedaa6fa11bc1733f07414a6c42acf",
+    "candidate_sha256": "3e04f2fb3611478a9019a1ac51cf448dd2fedaa6fa11bc1733f07414a6c42acf",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/validation_cuda_backend.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/master_audit_backend.py.txt",
+    "source_file": "master_audit_backend.py",
+    "source_sha256": "14d3884dc3ca6bbf4ee725914d28ab4a910a2e3a5dbf35b9be0a8db6487dd0ba",
+    "candidate_sha256": "14d3884dc3ca6bbf4ee725914d28ab4a910a2e3a5dbf35b9be0a8db6487dd0ba",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/master_audit_backend.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/batch_validation.py.txt",
+    "source_file": "batch_validation.py",
+    "source_sha256": "6515511074e62c9020cfbb1c08270b2bd8b63a59f9334e011aee7d450c1f88ae",
+    "candidate_sha256": "6515511074e62c9020cfbb1c08270b2bd8b63a59f9334e011aee7d450c1f88ae",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/batch_validation.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/batch_optimizer.py.txt",
+    "source_file": "batch_optimizer.py",
+    "source_sha256": "d792b4b63d1302aafa2434f2518657b6c3775eb29b6589b6ed504537d5ffdf2b",
+    "candidate_sha256": "d792b4b63d1302aafa2434f2518657b6c3775eb29b6589b6ed504537d5ffdf2b",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/batch_optimizer.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/g8_map.py.txt",
+    "source_file": "g8_map.py",
+    "source_sha256": "3a9afef37eff24b86e425a06705ab86c94cf7e29b71a5da10d48497191726117",
+    "candidate_sha256": "3a9afef37eff24b86e425a06705ab86c94cf7e29b71a5da10d48497191726117",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/g8_map.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/perf_B.py.txt",
+    "source_file": "perf_B.py",
+    "source_sha256": "dc3e96c446fca3325d862929ba1d5d0be990e4a23020a805909e129d9d7b9b19",
+    "candidate_sha256": "dc3e96c446fca3325d862929ba1d5d0be990e4a23020a805909e129d9d7b9b19",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/perf_B.py.txt"
+  },
+  {
+    "candidate": "historical/original_python/strict_B.py.txt",
+    "source_file": "strict_B.py",
+    "source_sha256": "2117988be9878662ae0664b3c2306af0e4cadc111a86aa9bd1b4c5df88c2a255",
+    "candidate_sha256": "2117988be9878662ae0664b3c2306af0e4cadc111a86aa9bd1b4c5df88c2a255",
+    "changed": false,
+    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
+    "candidate_original": "references/historical_python/strict_B.py.txt"
+  }
+]
