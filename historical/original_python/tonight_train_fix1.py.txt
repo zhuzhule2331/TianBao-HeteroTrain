@@ -3,7 +3,7 @@
 import argparse, hashlib, json, os, pathlib, shutil, subprocess, sys, time, tempfile, signal, fcntl, traceback
 P=pathlib.Path; GIB=2**30; PARAMS=8189195264; CHUNK=2**20
 BASE='v5_4g9de_20261128_134847_DzNU'; B4='g10b4_shadow_contract__ifofvop'
-MODEL=P('/home/example-user/models/MiniCPM-o-4_5')
+MODEL=P('<MODEL_DIR>')
 
 def need(ok,msg):
     if not ok: raise RuntimeError(msg)
@@ -177,7 +177,7 @@ def restore_if_requested(model,opt,device):
     except Exception:opt.poisoned=True;raise
     print('CHECKPOINT_RESTORED',rank,meta['step'],flush=True);return meta['step']
 
-EXPECTED_UUIDS=['GPU-00000000-0000-0000-0000-000000000000','GPU-00000000-0000-0000-0000-000000000000']
+EXPECTED_UUIDS=['<GPU0_UUID>','<GPU1_UUID>']
 
 def training_guard(rows,initial,uuids,mem=None):
     # GPU max operating temperature is 93 C on these two cards. Do not

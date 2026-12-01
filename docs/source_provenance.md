@@ -10,7 +10,7 @@
 
 ## Python references
 
-The final archive contains worker, optimizer, supervisor, validation, audit and collection Python. The selected snapshots are non-executable `.py.txt` files. The candidate index records source and candidate SHA256; `tonight_train_fix1.py` has `changed=true`.
+The final archive contains worker, optimizer, supervisor, validation, audit and collection Python. The selected snapshots are non-executable `.py.txt` files. The candidate index records source and candidate SHA256; `tonight_train_fix1.py` has `changed=true` and is additionally redacted in the public copy. Its original candidate hash and public SHA256 are both recorded.
 
 ## Native source
 
@@ -18,7 +18,7 @@ The final archive does not include `*.cu`, `*.cpp`, `*.cuh`, `*.so`, CMake/Make 
 
 ## Redaction
 
-Server home paths, GPU UUIDs, model paths, corpora, token arrays, raw logs, checkpoint binaries and credentials were excluded from the public repositories. Historical source snapshots were checked for absolute paths and secrets; one `example-user` placeholder is intentional. If a future source recovery finds new private data, quarantine it outside Git before review.
+Server home paths, GPU UUIDs, model paths, corpora, token arrays, raw logs, checkpoint binaries and credentials were excluded from the public repositories. Historical source snapshots were checked for absolute paths and secrets. The public copy of `tonight_train_fix1.py.txt` replaces a placeholder model path with `<MODEL_DIR>` and placeholder UUIDs with `<GPU0_UUID>` / `<GPU1_UUID>`; the original candidate hash remains in `source_index.json`. If a future source recovery finds new private data, quarantine it outside Git before review.
 
 ## Public-source rule
 

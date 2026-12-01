@@ -23,8 +23,11 @@
     "source_sha256": "cba741505b5694205a8c48efc8576b60553341f60d2e1ee62ea052e173498dc3",
     "candidate_sha256": "520a9937a08b00bc9b6edc7780dfe39cfb955ec9b63bd970cee77a29520c1c88",
     "changed": true,
-    "status": "REFERENCE_ONLY_REVIEW_REQUIRED",
-    "candidate_original": "references/historical_python/tonight_train_fix1.py.txt"
+    "status": "REFERENCE_ONLY_REDACTED",
+    "candidate_original": "references/historical_python/tonight_train_fix1.py.txt",
+    "candidate_sha256_original": "520a9937a08b00bc9b6edc7780dfe39cfb955ec9b63bd970cee77a29520c1c88",
+    "public_sha256": "23b73ff4aa2d1c4923ee9e25ce16a930e20e11a6458396652271a35a4eb70d1f",
+    "redacted": true
   },
   {
     "candidate": "historical/original_python/night_long_sft.py.txt",
