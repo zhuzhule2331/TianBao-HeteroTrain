@@ -1,0 +1,728 @@
+{
+  "archive": "TianBao-OmniEval-v3.1-P1-Base-20261208",
+  "created_at": "2026-12-08T05:02:18.959028+00:00",
+  "run_id": "20261207_130000_P1_FORMAL_BASE_gpu1_ctx4096",
+  "model": "MiniCPM-o 4.5 BASE",
+  "data_version": "v20261205_p0b / FROZEN_MANIFEST_V3",
+  "code_version_sha256": "48ae59495166f2c4efaa834875cd38e051f6f790fc039c01df1c651c095cca59",
+  "public_scope": "source code, aggregated results, selected reports, charts, reproduction notes",
+  "private_scope": "raw outputs, full manifests, media locators, server logs, training metadata",
+  "excluded": [
+    {
+      "pattern": "model weights / checkpoints",
+      "reason": "large and not redistributable here"
+    },
+    {
+      "pattern": "datasets and original media",
+      "reason": "third-party data and size"
+    },
+    {
+      "pattern": "Python virtual environments",
+      "reason": "not source and large"
+    },
+    {
+      "pattern": "CUDA / Hugging Face caches",
+      "reason": "not evidence and large"
+    },
+    {
+      "pattern": ".git internals",
+      "reason": "not part of the research archive"
+    },
+    {
+      "pattern": "API keys, tokens, passwords, certificates",
+      "reason": "secret material"
+    },
+    {
+      "pattern": "private corpora / unreviewed third-party data",
+      "reason": "license and privacy"
+    }
+  ],
+  "files": [
+    {
+      "path": "DATA_LEAKAGE_SUMMARY.md",
+      "bytes": 2609,
+      "sha256": "332b13e175b74e6b58cb95f6ee6c9068f9ee4b2c3a84879f57d2acb09cc76891",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "EVIDENCE_INDEX.md",
+      "bytes": 3280,
+      "sha256": "ead9a8aa44999256bb43067a578efc38f4c5a45687c30cc8fb6267d83fe03b57",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "KNOWN_LIMITATIONS.md",
+      "bytes": 4569,
+      "sha256": "60d2c354983b2975bfea8abc9f3b4f735d125d7ab7cf05908f40f20831902e7e",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "P0_SUMMARY.md",
+      "bytes": 4154,
+      "sha256": "25f9a83a72a589dbbc1ef0dae36d58f87f9dadc0144e9a373326250dc10fdb97",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "P1_FORMAL_REPORT.md",
+      "bytes": 13818,
+      "sha256": "c4b842162dbdd166488f846ccf402ad4defa489f10369062f2721514f4e30659",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "P1_FORMAL_REPORT_v3.1.md",
+      "bytes": 15205,
+      "sha256": "5eeebf03ac3edd60f7f4578676d4ee42310445211cfcc2134b5fceebf86d3302",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "PROJECT_STATUS.md",
+      "bytes": 3933,
+      "sha256": "76cfa44f05cf075aa86f6b055399a030c440d6e29149e968079c90fddaf760a2",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5364,
+      "sha256": "3a08a4c3e92ce35abdf744f94ea76827cd9dd1cb8ababd28edf9ed564bd7d874",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "REPRODUCIBILITY.md",
+      "bytes": 5466,
+      "sha256": "f58a4e47dc073fce1828fb6ffcbdf756d41b8e56d6a736f50bb07dcb889e8960",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/README.md",
+      "bytes": 2538,
+      "sha256": "ec9891bd34ea7633411d4f6a8c81fc9fda2c00352c48e703b5d8146627c48189",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/adapters/__init__.py",
+      "bytes": 34,
+      "sha256": "ace2f5951cd8f0afc8b930bb48df78a153bcf0afcf5ec2e6e07194342f377eea",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/adapters/vllm_text.py",
+      "bytes": 4670,
+      "sha256": "6f9e42a370d1864a5b7006496d63d0d48af00b472cc9ee594804618e097169dc",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/configs/acceptance.yaml",
+      "bytes": 1567,
+      "sha256": "2a97da94eb4a9217a3b422e215493d4ee32643fda133b4e20c8252f001d8f900",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/configs/backends.yaml",
+      "bytes": 4279,
+      "sha256": "adf3393b98dd9909f60218e062debd1da79e9a533b20d03cf63df12175b8ebc6",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/configs/models.yaml",
+      "bytes": 4438,
+      "sha256": "b06de459155fefabc9294996929d2c041d2e0dea37242e903095e355419af023",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/configs/test_matrix.yaml",
+      "bytes": 5562,
+      "sha256": "382d5e159ea2ae76e685f3ff52015e4e4b450ce0d13121602a4efaef7296e453",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/core/__init__.py",
+      "bytes": 24,
+      "sha256": "747c91468999db3f35b173b413d0ce89b9b5ceeaa2d4154f44f294276753b71c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/core/manifest.py",
+      "bytes": 13092,
+      "sha256": "693a44910280fdf1b5fc150340a03ddc2525a94767b9762fcaceacd005518b9c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/core/metrics.py",
+      "bytes": 14144,
+      "sha256": "520daa7252e63e3649fce36c2b75cff9a6fc8578b641fcae1af9a3f74031bcb9",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/core/recorder.py",
+      "bytes": 4920,
+      "sha256": "c9c9d052af6abbcf0b8b5ac39c92aca63ea16fc5243d02b709af7df4dc226eb3",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/core/registry.py",
+      "bytes": 6374,
+      "sha256": "82b724fade4d5c6a2f137ab441986eb0d7526532b0bc9c1d6830520fd6a29151",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/__init__.py",
+      "bytes": 39,
+      "sha256": "38188a78b7763fc0ca680e52bf70cd4238aa88e65a83def213b15f48b2ddd6e7",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/align_audio_manifests.py",
+      "bytes": 8731,
+      "sha256": "dc3d2b5cd93f9aabcb10aee8549b815ec299673c13e0aa2981e949fffa59274b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/audit_video_alignment.py",
+      "bytes": 7684,
+      "sha256": "731f75a5f3022b913194cdd433a88ef0af2f71d43c4a66f98ed2b8f8eb9deede",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/build_dataset_registry.py",
+      "bytes": 8980,
+      "sha256": "2c8624813b232194e5a99c65c85ad68f982dd850840ed18ef08a62db199555be",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/build_execution_matrix.py",
+      "bytes": 6673,
+      "sha256": "5d6c7cba095fea07c13ba2a93518b1728fb962721a613e957d7a0f72b4199113",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/build_frozen_manifest.py",
+      "bytes": 4140,
+      "sha256": "de1710e707279e16dc77de4f89745f3896afeb52f3130240b663c16aee6a3a23",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/build_p1_manifests.py",
+      "bytes": 18327,
+      "sha256": "fa33593b5149630551f11f245fe8856f7099cd4153fe9ec262bf6ace3ab0c49a",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/compute_token_lengths.py",
+      "bytes": 8436,
+      "sha256": "344cb9864b71f7494f321b5d52e549205c4d14ef1a8f12bf07fd7e928a5c5d3c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/merge_image_repairs.py",
+      "bytes": 2688,
+      "sha256": "34159508b3cfc21e77a5173e46624fd9f3cb819f7cfa1f4eed70850fe5536ccc",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/model_audit.py",
+      "bytes": 9662,
+      "sha256": "e3f8e8143670f1ea784e1c477e9b86985e3d91914468a8b436d7b045e02529fe",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/overlap_audit.py",
+      "bytes": 18059,
+      "sha256": "8fc2a968be2fe69f66fe3fa01a1808a58111c310045717122d224d78f26380f9",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/plan_contact_audit.py",
+      "bytes": 8181,
+      "sha256": "11ccf4b7c3b2fb5e63bbfa8fba0073eba25babc9829679e3eb3329b5c4c178b1",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/repair_image_locators.py",
+      "bytes": 7172,
+      "sha256": "a1b1588596f45287620f61d3b15aee4a291adb81ce3e86a7c5988d7432c423f9",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/preparation/validate_manifests.py",
+      "bytes": 13453,
+      "sha256": "a7260ed81f14f29743af9269f96a8949ec6b2265b701e4da4dad38f4007d583e",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/scripts/preflight.sh",
+      "bytes": 4940,
+      "sha256": "db3d472f4ffc13ae07290781827f621c37f33942c2b2c3968865660d93bd3b88",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/scripts/run_p0_checks.sh",
+      "bytes": 2649,
+      "sha256": "d252e2659a24f085f32e8ba763892d31f7f17b30d371de43b08e9e9b192c5b7c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/scripts/run_p1_formal_all.sh",
+      "bytes": 3438,
+      "sha256": "3610fb9be9860a21d92fa54abe809d895ae1e1af2d014f4684c5cfe7d5147262",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/scripts/start_omni.sh",
+      "bytes": 2281,
+      "sha256": "ec1f8c3aa76550dd02fa923e09ed30028751d87e282f43bbb1e36dd5fc24f319",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/scripts/start_vllm.sh",
+      "bytes": 2804,
+      "sha256": "9d9c3f25f31006d50dec2b8ce97401d1e5c855242f382746ab365d8c8add8211",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/__init__.py",
+      "bytes": 29,
+      "sha256": "2fab7321bc8df425955b5238d42e3b1df0f8b2238b537db773b9b40946390f3a",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/build_p1_formal_report.py",
+      "bytes": 11555,
+      "sha256": "cbea12d52f9a01dab484649c4a5fbbaff87f7e9d8ca79e0ae77faaf23de687e9",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/formal_common.py",
+      "bytes": 25028,
+      "sha256": "b4b2baf18f98443fded85220fcad91c68bf43659a256ae72e76672f9ae6c4dd8",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/rescore_ifeval.py",
+      "bytes": 3962,
+      "sha256": "c1d827fdceb23b2a8c6fe6dbc1809697458ddb75f408886fbc408d28f80e568b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/rescore_media_suite.py",
+      "bytes": 3562,
+      "sha256": "0f984691bcb2a487d2a454075bc7b7f7b296b0c352c4cae0089ea80e513e517b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_media_smoke.py",
+      "bytes": 7585,
+      "sha256": "b0fd06354af71c69389ccba1aa8f310e0c99e4095fa6c1bb693d1d3b4d8e54de",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_p1_formal_media.py",
+      "bytes": 15085,
+      "sha256": "70f57041816f7f3278b6530dc9c6429b24639f113ae89933cdd1b2508e9d8927",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_p1_formal_text.py",
+      "bytes": 11861,
+      "sha256": "dec3ae24e9a75060827d5ab130d99209839f8e59c2e698cbe266287acf3a608b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_p1_smoke.py",
+      "bytes": 6369,
+      "sha256": "78dd9adb8abf0fa956f63a2fee30924abf1f9e44b31b65a89baee00f205e217e",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_p1_text.py",
+      "bytes": 9088,
+      "sha256": "aafbe2fa3ca800baaaedaf4fd0f0d2a61e576dc085b991c42edf8ca71f36f3d3",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_stability_1h.py",
+      "bytes": 11178,
+      "sha256": "17bf68d1afe120cd2ea5498214b243e04281c34009b35849207ec4f485796548",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/suites/run_token_matrix_formal.py",
+      "bytes": 12338,
+      "sha256": "f8419da145c799429ea4e6dca9c15136f4c5f74958c70cdf9484785ed864c0e4",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/tests/__init__.py",
+      "bytes": 25,
+      "sha256": "6cf1e90d776e4b39bcfc3e48a21ac789528694618b9d6d2e8c0411002846bec7",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/tests/test_manifest.py",
+      "bytes": 3754,
+      "sha256": "f00d176c244805ffbcb1e6727beb2df0e709b366d35378522603ba424937402a",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/tests/test_metrics.py",
+      "bytes": 8841,
+      "sha256": "72d7a29d2a3d26df008d5a1c9670d566c596694c7dc7b947f10cc968efb2a958",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/tests/test_recorder.py",
+      "bytes": 3061,
+      "sha256": "7dec9fee4eba85918f5c6bf394ae7bb47523fd439a492c63b390fc0806125efd",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/tests/test_registry.py",
+      "bytes": 2592,
+      "sha256": "0f4264698112b2385c3499392c5f1dee7aa605d0a1915532f6a6035abb967040",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/NOTICE.md",
+      "bytes": 407,
+      "sha256": "15f0427ad96716d0ce91b209862d83108c7a4318ca64dfdb6915e83ae5d79a30",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/ifeval_stubs/nltk/__init__.py",
+      "bytes": 1252,
+      "sha256": "67dae0164a82a08b9cb6904e1cb47314b642c6068c4b0b45c7464927cc59c579",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/instruction_following_eval/evaluation_lib.py",
+      "bytes": 6984,
+      "sha256": "35decc06000718487f44d7deafa6d3f48a8ec0886281edf40162c0265b7d248c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/instruction_following_eval/instructions.py",
+      "bytes": 55162,
+      "sha256": "60e086f5342a03ce8e18b64bbcccf86308f523c08aa826707a562150a52f3edf",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/instruction_following_eval/instructions_registry.py",
+      "bytes": 7240,
+      "sha256": "ec92d72c264f6d906978613085db262356174300370a3fffe6fefd5969ce9cfc",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "code/omnieval_v3/third_party/instruction_following_eval/instructions_util.py",
+      "bytes": 19538,
+      "sha256": "a73797261eee5bf447e279d82a2b700b1bdd3cb1193412dbab1270a85832bc6b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/BASELINE_RESULTS.csv",
+      "bytes": 3356,
+      "sha256": "2ca2aab3bb661604ed83d4a99b93052edb31318b173d1aa8b0ad618d81e83db7",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/DATASET_STATISTICS.csv",
+      "bytes": 2946,
+      "sha256": "36a6c069082749f4cf40b0b25b91b15542bb749185a1832e1161d2a18039cf3b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/FROZEN_MANIFEST_V3.json",
+      "bytes": 582013,
+      "sha256": "ccaf147e72026a202feca7263bbb447ea784e3d91e50567937da1b717cf2e864",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/MANIFEST_SUMMARY.json",
+      "bytes": 2689,
+      "sha256": "d72bbe42856f2786c11f38b8dd8ffd62cc8fc66a143e06c208d7589b79c164ce",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/TOKEN_MATRIX.csv",
+      "bytes": 6447,
+      "sha256": "f379c0418bad528a8fac4174be38a8f172be8a704292be8f0e4468a74b36290a",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "data/token_lengths_text_summary.json",
+      "bytes": 18409,
+      "sha256": "a1aef6890fb4f1240b238f6b00e120b9a982ee22bd19e84417c1ec0bad2e1572",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/RUNBOOK.md",
+      "bytes": 3827,
+      "sha256": "3ad250efb16ebb7e15b337153f919880ce2d20851b42daf81579363fde54262c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/capability_scores.png",
+      "bytes": 93469,
+      "sha256": "7db7165a2e2d5330d21811ad39e23e9b1d5cfa5a71378b605c2f9f8f9500150c",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/capability_scores.svg",
+      "bytes": 62175,
+      "sha256": "e0add746fd28dd5e429e5ffcb43e8a595ce1625f1ca6569d14075660126b37d8",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/stability_1h.png",
+      "bytes": 93140,
+      "sha256": "62f1a63f8222311218f2a1c6aa966573e46c7cfc8c511577491b7f8fef8c1fa1",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/stability_1h.svg",
+      "bytes": 62123,
+      "sha256": "2eaf3ed1b79890cd01e8df2d095ee8f49563050f4a46932e5536bf0d5a108928",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/tpot_heatmap.png",
+      "bytes": 106008,
+      "sha256": "c1798fd85d7517ae9614a6b82e9fca55bab448d57d55c1a5d9a173d330169819",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/tpot_heatmap.svg",
+      "bytes": 61095,
+      "sha256": "f639dac6b21732f22a566c99e0d533838bbfa029e9a83b28d4a608b018b0a3ff",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/ttft_vs_input.png",
+      "bytes": 72447,
+      "sha256": "1d443a9b244a2b84ad0ca7f180db1da01b993226222208400ad5366e2cf3aeb2",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "docs/images/ttft_vs_input.svg",
+      "bytes": 46159,
+      "sha256": "97654ac7e9c2217c954679973c56e2a6131e72827b1b39de6cb3f8007e9c85d8",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "plans/MiniCPM_BENCHMARK_PLAN_V2.md",
+      "bytes": 60810,
+      "sha256": "3f2cdc47ba00d16715aaeffcd98e19d49344c925a3060a34ffea0e90a1c9c353",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "plans/MiniCPM_o45_EVALUATION_CHAIN_V3.md",
+      "bytes": 82176,
+      "sha256": "ae6921c310c308714d507438e0e1328bc060eb4fc8f7e262c9badbe3f2743d4d",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/AUDIO_ALIGNMENT.json",
+      "bytes": 828,
+      "sha256": "3df5cc4c9682a69d90ce9f2514b20286e902c0635e3e4863337527946a8a13c9",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/AUDIO_ALIGNMENT.md",
+      "bytes": 566,
+      "sha256": "d2a47d7ee9d5e78ff5761a780cd8069f6d1aa33ef02eb9efdc0fe7dc58d97022",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/CODE_REUSE_INVENTORY.md",
+      "bytes": 5205,
+      "sha256": "0c10c3e6325684057f4a71e61b4bb7f74905592f3f95cfecfdbb242977792f50",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/DATASET_AUDIT_REPORT.md",
+      "bytes": 10755,
+      "sha256": "b40a0a33018bd65cbe70519578593fb44f793993e6605a7e3901f5e360b1e87b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/DATA_LEAKAGE_REPORT.md",
+      "bytes": 5563,
+      "sha256": "dfb3d729c63688b36fcf35bcf8c5bfb9c61f8e30b9b363c8e955f5a479367c55",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/INDEX.md",
+      "bytes": 2721,
+      "sha256": "40551a0136665be138b2f874af660cdbaad63e1c5ca5301b70f157fd55fe6ee5",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/METRICS_UNIT_TEST.log",
+      "bytes": 3748,
+      "sha256": "87f83f82ffd5e5d8cd8dfa6a32b5c6d3e4c1bf0f0590befc1abfc538266b1526",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/P0_GATE_REPORT.md",
+      "bytes": 13663,
+      "sha256": "3cf1434513162fae59c8f412430d52a907c9aa9d0cb755fbc794b18924f225b7",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/P1_EXECUTION_MATRIX.md",
+      "bytes": 3144,
+      "sha256": "56eb2e0ce5e9443dacb2dd8dc4296e642b13969a3bbceda0acb784e92f05411b",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/VIDEO_ALIGNMENT.json",
+      "bytes": 497,
+      "sha256": "41b236e302d09b36adb2b532f1606c08894a5b88c830e2fd38b982f9bf4747ce",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/capability_matrix.md",
+      "bytes": 5475,
+      "sha256": "bd90e71e9ce80abb2a1ff28a3b1c151fdd2e1bc3f7078f93001cf1269b321e18",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/environment_inventory.md",
+      "bytes": 9653,
+      "sha256": "29a32948c709139ac3b0a71eab92a0a6dbf31ba3d3bc959fd52cd53bde7b6b88",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/model_inventory.json",
+      "bytes": 17047,
+      "sha256": "3c1849f1a8ac9a56eb95075a5506fb6ebb4e7fc482997932d7a002dc91394ea2",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/model_tensor_audit.json",
+      "bytes": 3286,
+      "sha256": "acf3e4d14309eb759d268ffd0e574de30703aa7caaf47fdd9ad7a9dde234ec69",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261206_p0_v3/p1_execution_matrix.json",
+      "bytes": 603304,
+      "sha256": "636ad9a8c9f2d49fa42c18fd7dbd407122593c8dc3abb179be4d2825ca7ac76e",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261208_p1_formal/P1_FORMAL_REPORT.md",
+      "bytes": 13818,
+      "sha256": "c4b842162dbdd166488f846ccf402ad4defa489f10369062f2721514f4e30659",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261208_p1_formal/P1_FORMAL_SUMMARY.json",
+      "bytes": 392,
+      "sha256": "83ee07a55d1643ae444b7764a712f2c5d906df431b9ce4f8ef4295a64e007e46",
+      "in_public_release": true,
+      "scope": "public"
+    },
+    {
+      "path": "reports/20261208_p1_formal/RUNBOOK.md",
+      "bytes": 3827,
+      "sha256": "3ad250efb16ebb7e15b337153f919880ce2d20851b42daf81579363fde54262c",
+      "in_public_release": true,
+      "scope": "public"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+# OmniEval V3 model registry.
+# Read-only identities.  This file never authorises training, export, promotion,
+# or replacement of any checkpoint.
+protocol: omnieval-v3
+frozen_at: "2026-12-06"
+model_order: [BASE, FFT2516]
+
+models:
+  BASE:
+    id: BASE
+    served_name: minicpm-o-4_5
+    path: /workspace/models/MiniCPM-o-4_5
+    kind: merged_full_weights
+    role: base_reference
+    config_sha256: b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d
+    index_sha256: e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7
+    tokenizer_sha256: 6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d
+    tokenizer_config_sha256: cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813
+    shard_sha256:
+      model-00001-of-00004.safetensors: 30c40b9a10386c1bc404568d8829e5aada2e3501d9de6fb46ff80451aff7e077
+      model-00002-of-00004.safetensors: fe0faef420aca8f771bec1f9fcfaae01206c56b8e64e4429a1ff500c962fbf96
+      model-00003-of-00004.safetensors: 5d0b20153f9bfa88ebcd1cb6bbd5b7cac4c217b3cafb137a291a1b380d8b7821
+      model-00004-of-00004.safetensors: f61addf4747c94fedcaee059e5d9918ed15543beec494404139a99f2f86c9b31
+    notes: "Original complete model; historical vLLM load evidence only. P0 does not load it."
+
+  FFT2516:
+    id: FFT2516
+    served_name: tianbao-fft-step2516
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516
+    kind: merged_full_weights
+    role: latest_sft_candidate
+    config_sha256: b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d
+    index_sha256: e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7
+    tokenizer_sha256: 6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d
+    tokenizer_config_sha256: cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813
+    shard_sha256:
+      model-00001-of-00004.safetensors: 670413b5e8438a2b490034c7ee94c814e7c24797cf4489f65799ced2826c2a99
+      model-00002-of-00004.safetensors: 60b4399976b5c35928854c871675f9c3b19cead12046effbb8a7c37aef52ce66
+      model-00003-of-00004.safetensors: 6e86f60e6497957d1774ba3d05dc10f0821b6912aeed66d247135b2ba6571237
+      model-00004-of-00004.safetensors: a440ac8067c6362b9d82d7913396e469a011e278eb8715ef770dfe9739ffcfe7
+    export_report: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516/fft_export_report.json
+    notes: "399 llm.* tensors updated (8,189,195,264 elements); export PASS; model_load_tested=false; quality_evaluated=false; production_promoted=false."
+
+  QLORA_V4:
+    id: QLORA_V4
+    path: /workspace/loratrain/runs/personality_qlora_20261123_215800/best_adapter
+    kind: lora_adapter
+    role: historical_research_motivation_only
+    notes: "persona_identity_v4_sft; r=8, alpha=16, q_proj/v_proj; historical adapter, not a full model. Not eligible for new unified scores without this round's same-protocol retest."
+
+  QLORA_V3_HISTORICAL:
+    id: QLORA_V3_HISTORICAL
+    path: /workspace/loratrain/runs/personality_qlora_20261123_212519/best_adapter
+    kind: lora_adapter
+    role: historical_reference_only
+    notes: "persona_identity_v3_sft. Earlier run; kept only to explain why the V4 path in the V3 document is authoritative."
+
+  TRAIN_STATE:
+    id: TRAIN_STATE
+    path: /workspace/loratrain/runs/master_adamw/tianbao_scale_v2_fast_1m6vde5g/morning_long_recover_nsipeazy/training/ckpt_002516
+    kind: train_state
+    role: frozen_training_evidence_only
+    notes: "TT_RAW_V1 2-rank training state, ~76.3 GiB. Never load into vLLM."
+
+  INCOMPLETE_STEP792:
+    id: INCOMPLETE_STEP792
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-Step792
+    kind: incomplete_export_no_weights
+    role: do_not_use
+  INCOMPLETE_STEP1792:
+    id: INCOMPLETE_STEP1792
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-Step1792
+    kind: incomplete_export_no_weights
+    role: do_not_use
+  INCOMPLETE_STEP1892:
+    id: INCOMPLETE_STEP1892
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-za8smuq8-Step1892
+    kind: incomplete_export_no_weights
+    role: do_not_use
+  INCOMPLETE_STEP1900:
+    id: INCOMPLETE_STEP1900
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-nsipeazy-Step1900
+    kind: incomplete_export_no_weights
+    role: do_not_use
+  INCOMPLETE_STEP2438:
+    id: INCOMPLETE_STEP2438
+    path: /workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-za6n9770-Step2438
+    kind: incomplete_export_no_weights
+    role: do_not_use

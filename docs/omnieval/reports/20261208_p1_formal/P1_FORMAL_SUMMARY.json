@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-08T10:09:40",
+  "run_dir": "results/20261207_130000_P1_FORMAL_BASE_gpu1_ctx4096",
+  "status": "COMPLETE_WITH_PARTIALS",
+  "suites_present": {
+    "smoke": true,
+    "token_matrix": true,
+    "text_quality": true,
+    "real_context": true,
+    "image": true,
+    "chartqa": true,
+    "audio": true,
+    "video": true,
+    "agent": true,
+    "stability": true
+  }
+}

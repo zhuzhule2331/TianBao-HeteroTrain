@@ -1,0 +1,27 @@
+{
+  "rows": 716,
+  "datasets": {
+    "AVQA": {
+      "PROMPT_MATCH": 100,
+      "OPTIONS_MATCH": 100,
+      "ANSWER_MATCH": 100
+    },
+    "MVBench": {
+      "PROMPT_MATCH": 199,
+      "OPTIONS_MATCH": 199,
+      "ANSWER_MATCH": 199,
+      "SOURCE_HITS_2": 1
+    },
+    "Video-MME": {
+      "PROMPT_PREFIX_MATCH": 90,
+      "ANSWER_MATCH": 90
+    },
+    "StreamingBench": {
+      "PROMPT_MATCH": 300,
+      "ANSWER_MATCH": 300
+    },
+    "Egocentric_sample": {
+      "PROMPT_MATCH": 19
+    }
+  }
+}

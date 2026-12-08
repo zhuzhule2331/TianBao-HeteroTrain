@@ -1,0 +1,80 @@
+{
+  "source_manifest_version": "v20261205_p0b",
+  "frozen_manifest": {
+    "file": "FROZEN_MANIFEST_V3.json",
+    "sha256": "21b53a060c414464df7812953ed14493381810e32a8b518aa22612bb7af34142"
+  },
+  "p1_and_derived_manifests": {
+    "chartqa_test_v3.jsonl": {
+      "rows": 2500,
+      "bytes": 2932970,
+      "sha256": "abf2471cf2a1f5f22ab758c4a6a823456b2c53ab0a3f3895786e3dc630fc77a0"
+    },
+    "image_real_v3.jsonl": {
+      "rows": 3000,
+      "bytes": 3735793,
+      "sha256": "436b26022a28e831117a22f78ade9f435265643ef762ed566792bdb7cf9c9ea9"
+    },
+    "p1_agent.jsonl": {
+      "rows": 762,
+      "bytes": 985304,
+      "sha256": "cba6f87edbd146526bb2096efb490a40b26c6c829761a15f2fe51bc7620daa7a"
+    },
+    "p1_audio.jsonl": {
+      "rows": 1100,
+      "bytes": 1433515,
+      "sha256": "61ba7acca87d7339c5bef188b6ad0c2cde7ac60f3c95a2bc829768d74b163b44"
+    },
+    "p1_audio_aligned.jsonl": {
+      "rows": 1100,
+      "bytes": 1612103,
+      "sha256": "b4e2c87060cab6364e748cb549ce04001f3aa49c8dd35ff07ad3eb76b95d1704"
+    },
+    "p1_duplex.jsonl": {
+      "rows": 100,
+      "bytes": 173649,
+      "sha256": "eb5e57325c6b7a8438c1749da44c5a3042e2a10828b2bae0b09ba4202653ded6"
+    },
+    "p1_holdout.jsonl": {
+      "rows": 24,
+      "bytes": 21960,
+      "sha256": "631c39eb1fc8ceea9d6a1519985b07bf6733c7562b99bc03339c99a70e08ad11"
+    },
+    "p1_image.jsonl": {
+      "rows": 3000,
+      "bytes": 4784686,
+      "sha256": "4771929f98919e8160b612a143626d3d8ee98846e7e48d213163abe7cfc3c0ed"
+    },
+    "p1_image_chartqa.jsonl": {
+      "rows": 2500,
+      "bytes": 3831863,
+      "sha256": "00e3bc0ec3195ddd25bfff4770068d6321883895473d72e24c224071c83c9aca"
+    },
+    "p1_real_context.jsonl": {
+      "rows": 300,
+      "bytes": 3871634,
+      "sha256": "282f841eb6c2451df84539e46f9d801e96598d2176e2bdf8f550cfc9b2e17e6c"
+    },
+    "p1_text_performance.jsonl": {
+      "rows": 500,
+      "bytes": 3942538,
+      "sha256": "5baf98637210a7afc92af70483a1090f6ebf35abfc14d4841399e97269c20449"
+    },
+    "p1_text_quality.jsonl": {
+      "rows": 2840,
+      "bytes": 28750512,
+      "sha256": "d96cb9c2cf687151f22615a463a3831feb7f64c61aa6b44bad21685d2859c3fa"
+    },
+    "p1_text_real_diagnostic.jsonl": {
+      "rows": 324,
+      "bytes": 616457,
+      "sha256": "b7152f338263e3b5f162e18276f8334d2accba3e9f4fd43247f9fddedae4a15e"
+    },
+    "p1_video.jsonl": {
+      "rows": 716,
+      "bytes": 1185444,
+      "sha256": "3da4a924907c58596c4fd86f6b07d8cd15104589d046495fdc5d0c97536ca838"
+    }
+  },
+  "note": "Raw manifests are included in the full local package only; the slim public package contains statistics and the frozen manifest metadata, not the full third-party item sets."
+}
