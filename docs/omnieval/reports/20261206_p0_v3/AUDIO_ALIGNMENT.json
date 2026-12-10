@@ -1,0 +1,35 @@
+{
+  "source_manifest": "/workspace/benchmark/omnieval_v3/manifests/p1_audio.jsonl",
+  "source_sha256": "61ba7acca87d7339c5bef188b6ad0c2cde7ac60f3c95a2bc829768d74b163b44",
+  "aligned_manifest": "/workspace/benchmark/omnieval_v3/manifests/p1_audio_aligned.jsonl",
+  "aligned_sha256": "b4e2c87060cab6364e748cb549ce04001f3aa49c8dd35ff07ad3eb76b95d1704",
+  "rows": 1100,
+  "status_counts": {
+    "ALIGNED": 932,
+    "REPAIRED": 168
+  },
+  "by_dataset": {
+    "AISHELL1_test": {
+      "ALIGNED": 200
+    },
+    "ESC50": {
+      "ALIGNED": 100
+    },
+    "FLEURS_en": {
+      "ALIGNED": 100
+    },
+    "FLEURS_zh": {
+      "ALIGNED": 100
+    },
+    "MMAU_test_mini": {
+      "ALIGNED": 200
+    },
+    "VoiceBench/sd-qa": {
+      "REPAIRED": 168,
+      "ALIGNED": 32
+    },
+    "VoiceBench/wildvoice": {
+      "ALIGNED": 200
+    }
+  }
+}

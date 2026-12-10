@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-06T21:14:20",
+  "base": "/workspace/models/MiniCPM-o-4_5",
+  "fft": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516",
+  "base_tensor_count": 1414,
+  "fft_tensor_count": 1414,
+  "missing_in_fft": [],
+  "extra_in_fft": [],
+  "tensor_count_compared": 1414,
+  "by_prefix": {
+    "apm": {
+      "count": 367,
+      "changed": 0,
+      "unchanged": 367
+    },
+    "audio_projection_layer": {
+      "count": 4,
+      "changed": 0,
+      "unchanged": 4
+    },
+    "llm": {
+      "count": 399,
+      "changed": 386,
+      "unchanged": 13
+    },
+    "resampler": {
+      "count": 13,
+      "changed": 0,
+      "unchanged": 13
+    },
+    "tts": {
+      "count": 194,
+      "changed": 0,
+      "unchanged": 194
+    },
+    "vpm": {
+      "count": 437,
+      "changed": 0,
+      "unchanged": 437
+    }
+  },
+  "changed_tensors": 386,
+  "unchanged_tensors": 1028,
+  "non_llm_changed": [],
+  "llm_unchanged": [
+    "llm.model.layers.24.input_layernorm.weight",
+    "llm.model.layers.26.input_layernorm.weight",
+    "llm.model.layers.27.input_layernorm.weight",
+    "llm.model.layers.28.input_layernorm.weight",
+    "llm.model.layers.29.input_layernorm.weight",
+    "llm.model.layers.30.input_layernorm.weight",
+    "llm.model.layers.30.self_attn.q_norm.weight",
+    "llm.model.layers.31.input_layernorm.weight",
+    "llm.model.layers.32.input_layernorm.weight",
+    "llm.model.layers.33.input_layernorm.weight",
+    "llm.model.layers.34.input_layernorm.weight",
+    "llm.model.layers.35.input_layernorm.weight",
+    "llm.model.layers.7.self_attn.k_norm.weight"
+  ],
+  "nonfinite": {
+    "llm": {
+      "tensors": 386,
+      "nan": 0,
+      "inf": 0,
+      "examples": []
+    }
+  },
+  "shard_sha256": {
+    "base": {
+      "model-00001-of-00004.safetensors": "30c40b9a10386c1bc404568d8829e5aada2e3501d9de6fb46ff80451aff7e077",
+      "model-00002-of-00004.safetensors": "fe0faef420aca8f771bec1f9fcfaae01206c56b8e64e4429a1ff500c962fbf96",
+      "model-00003-of-00004.safetensors": "5d0b20153f9bfa88ebcd1cb6bbd5b7cac4c217b3cafb137a291a1b380d8b7821",
+      "model-00004-of-00004.safetensors": "f61addf4747c94fedcaee059e5d9918ed15543beec494404139a99f2f86c9b31"
+    },
+    "fft": {
+      "model-00001-of-00004.safetensors": "670413b5e8438a2b490034c7ee94c814e7c24797cf4489f65799ced2826c2a99",
+      "model-00002-of-00004.safetensors": "60b4399976b5c35928854c871675f9c3b19cead12046effbb8a7c37aef52ce66",
+      "model-00003-of-00004.safetensors": "6e86f60e6497957d1774ba3d05dc10f0821b6912aeed66d247135b2ba6571237",
+      "model-00004-of-00004.safetensors": "a440ac8067c6362b9d82d7913396e469a011e278eb8715ef770dfe9739ffcfe7"
+    }
+  },
+  "export_report": {
+    "status": "PASS",
+    "final_step": 2516,
+    "updated_tensors": 399,
+    "updated_elements": 8189195264,
+    "model_load_tested": false,
+    "quality_evaluated": false,
+    "production_promoted": false,
+    "full_corpus_epoch": false,
+    "checkpoint_binary_rehashed": true,
+    "trajectory_equivalence_tested": false
+  },
+  "non_llm_all_identical": true,
+  "llm_changed_count": 386,
+  "llm_all_changed": false,
+  "expected_updated_tensors": 399,
+  "updated_tensor_count_matches": false,
+  "elapsed_s": 324.41,
+  "fft_shard_sha256_matches_export": true,
+  "base_shard_sha256_matches_prior_p0d": true
+}

@@ -1,0 +1,45 @@
+manifest,dataset,rows,manifest_rows,executable_4096,note
+p1_agent.jsonl,BFCL,300,762,762,
+p1_agent.jsonl,LoCoMo,200,762,762,
+p1_agent.jsonl,LongMemEval,200,762,762,
+p1_agent.jsonl,TianBao-Persona-Heldout,12,762,762,
+p1_agent.jsonl,tau2-bench,50,762,762,
+p1_audio.jsonl,AISHELL1_test,200,1100,0,media rows are not token-length gated
+p1_audio.jsonl,ESC50,100,1100,0,media rows are not token-length gated
+p1_audio.jsonl,FLEURS_en,100,1100,0,media rows are not token-length gated
+p1_audio.jsonl,FLEURS_zh,100,1100,0,media rows are not token-length gated
+p1_audio.jsonl,MMAU_test_mini,200,1100,0,media rows are not token-length gated
+p1_audio.jsonl,VoiceBench/sd-qa,200,1100,0,media rows are not token-length gated
+p1_audio.jsonl,VoiceBench/wildvoice,200,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,AISHELL1_test,200,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,ESC50,100,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,FLEURS_en,100,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,FLEURS_zh,100,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,MMAU_test_mini,200,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,VoiceBench/sd-qa,200,1100,0,media rows are not token-length gated
+p1_audio_aligned.jsonl,VoiceBench/wildvoice,200,1100,0,media rows are not token-length gated
+p1_duplex.jsonl,FullDuplexBench,100,100,0,
+p1_holdout.jsonl,TianBao-Local,12,24,0,
+p1_holdout.jsonl,TianBao-Persona-Heldout,12,24,0,
+p1_image.jsonl,DocVQA,500,3000,0,media rows are not token-length gated
+p1_image.jsonl,InfographicVQA,500,3000,0,media rows are not token-length gated
+p1_image.jsonl,OCRBench,1000,3000,0,media rows are not token-length gated
+p1_image.jsonl,OCRBench_v2,500,3000,0,media rows are not token-length gated
+p1_image.jsonl,TextVQA,500,3000,0,media rows are not token-length gated
+p1_image_chartqa.jsonl,ChartQA,2500,2500,0,media rows are not token-length gated
+p1_real_context.jsonl,LongBench,300,300,300,
+p1_text_performance.jsonl,ShareGPT,500,500,500,
+p1_text_quality.jsonl,CEval,500,2840,2346,
+p1_text_quality.jsonl,CMMLU,499,2840,2346,
+p1_text_quality.jsonl,FollowBench,200,2840,2346,
+p1_text_quality.jsonl,GSM8K,500,2840,2346,
+p1_text_quality.jsonl,IFEval,541,2840,2346,
+p1_text_quality.jsonl,LongBench,500,2840,2346,
+p1_text_quality.jsonl,LongBench_v2,100,2840,2346,
+p1_text_real_diagnostic.jsonl,TianBao-Local,324,324,324,
+p1_video.jsonl,AVQA,100,716,0,media rows are not token-length gated
+p1_video.jsonl,Egocentric_sample,19,716,0,media rows are not token-length gated
+p1_video.jsonl,MVBench,200,716,0,media rows are not token-length gated
+p1_video.jsonl,MiniCPM_official_assets,7,716,0,media rows are not token-length gated
+p1_video.jsonl,StreamingBench,300,716,0,media rows are not token-length gated
+p1_video.jsonl,Video-MME,90,716,0,media rows are not token-length gated
