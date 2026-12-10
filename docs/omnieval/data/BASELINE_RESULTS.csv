@@ -1,0 +1,33 @@
+suite,dataset,n,ok,failed,skipped,scored,correct,accuracy,score_mean,error_rate,ttft_p50_ms,ttft_p95_ms,tpot_p50_ms,metric_scope
+P1.2 text_quality,CEval,500,500,0,0,500,366,73.20%,0.7320,,111.7,152.2,0.0,official-equivalent / frozen proxy
+P1.2 text_quality,CMMLU,499,499,0,0,499,388,77.76%,0.7776,,108.6,146.9,0.0,official-equivalent / frozen proxy
+P1.2 text_quality,FollowBench,200,200,0,0,0,0,,,,145.6,529.8,40.8,official-equivalent / frozen proxy
+P1.2 text_quality,GSM8K,500,500,0,0,500,440,88.00%,0.8800,,123.8,151.3,42.5,official-equivalent / frozen proxy
+P1.2 text_quality,IFEval,541,541,0,0,541,435,80.41%,0.8041,,128.7,149.3,41.5,official-equivalent / frozen proxy
+P1.2 text_quality,LongBench,500,106,0,394,106,7,6.60%,0.1362,,1037.7,1588.4,41.9,official-equivalent / frozen proxy
+P1.2 text_quality,LongBench_v2,100,0,0,100,0,0,,,,,,,official-equivalent / frozen proxy
+P1.3 real_context,LongBench,300,299,1,0,300,23,7.67%,0.1503,,1060.3,1636.4,42.3,frozen LongBench proxy
+P1.4 image,DocVQA,500,500,0,0,254,215,84.65%,0.8193,,842.0,938.6,40.0,answer-extracted proxy where noted
+P1.4 image,InfographicVQA,500,500,0,0,230,158,68.70%,0.6571,,666.1,1031.7,39.6,answer-extracted proxy where noted
+P1.4 image,OCRBench,1000,1000,0,0,1000,859,85.90%,0.8590,,169.9,824.4,37.2,answer-extracted proxy where noted
+P1.4 image,OCRBench_v2,500,500,0,0,500,182,36.40%,0.3640,,423.8,980.7,40.2,answer-extracted proxy where noted
+P1.4 image,TextVQA,500,500,0,0,233,167,71.67%,0.7167,,423.9,566.9,40.1,answer-extracted proxy where noted
+P1.4 ChartQA,ChartQA,2500,2500,0,0,2500,2036,81.44%,0.8144,,315.6,444.4,41.8,answer-extracted relaxed accuracy
+P1.5 video,AVQA,100,100,0,0,100,86,86.00%,0.8600,,3683.0,16267.7,0.0,frozen proxy; 25 MiB cap
+P1.5 video,Egocentric_sample,19,19,0,0,0,0,,,,4841.3,6170.8,44.7,frozen proxy; 25 MiB cap
+P1.5 video,MVBench,200,200,0,0,200,138,69.00%,0.6900,,5344.4,47399.7,0.0,frozen proxy; 25 MiB cap
+P1.5 video,MiniCPM_official_assets,7,6,0,1,0,0,,,,4932.5,5683.2,46.2,frozen proxy; 25 MiB cap
+P1.5 video,StreamingBench,300,5,0,295,5,2,40.00%,0.4000,,3247.9,5726.1,0.0,frozen proxy; 25 MiB cap
+P1.5 video,Video-MME,90,27,0,63,27,9,33.33%,0.3333,,3122.1,7272.7,46.6,frozen proxy; 25 MiB cap
+P1.6 audio,AISHELL1_test,200,200,0,0,200,0,0.00%,,0.1832,153.8,182.6,38.9,CER/WER or frozen proxy
+P1.6 audio,ESC50,100,100,0,0,100,30,30.00%,0.3000,,158.3,167.2,19.5,CER/WER or frozen proxy
+P1.6 audio,FLEURS_en,100,100,0,0,100,0,0.00%,,0.2646,193.9,235.6,39.4,CER/WER or frozen proxy
+P1.6 audio,FLEURS_zh,100,100,0,0,100,0,0.00%,,0.2722,196.9,246.6,40.2,CER/WER or frozen proxy
+P1.6 audio,MMAU_test_mini,200,200,0,0,200,146,73.00%,0.7300,,204.2,564.0,24.3,CER/WER or frozen proxy
+P1.6 audio,VoiceBench/sd-qa,200,200,0,0,200,67,33.50%,0.3350,,148.3,167.5,40.3,CER/WER or frozen proxy
+P1.6 audio,VoiceBench/wildvoice,200,200,0,0,0,0,,,,195.1,367.3,40.2,CER/WER or frozen proxy
+P1.8 agent,BFCL,300,298,2,0,0,0,,,,120.9,271.3,45.4,unscored text-side diagnostic
+P1.8 agent,LoCoMo,200,200,0,0,0,0,,,,105.8,137.9,41.1,unscored text-side diagnostic
+P1.8 agent,LongMemEval,200,200,0,0,0,0,,,,108.7,152.5,42.0,unscored text-side diagnostic
+P1.8 agent,TianBao-Persona-Heldout,12,12,0,0,0,0,,,,113.3,125.8,45.5,unscored text-side diagnostic
+P1.8 agent,tau2-bench,50,50,0,0,0,0,,,,183.9,236.3,44.6,unscored text-side diagnostic

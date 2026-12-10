@@ -1,0 +1,45 @@
+# OmniEval V3 M1 acceptance thresholds (initial P0 freeze).
+# Freeze after BASE pilot and before seeing formal FFT scores.  Any change
+# must carry a new version and a written reason.
+protocol: omnieval-v3
+frozen_at: "2026-12-06"
+status: FROZEN_INITIAL_PENDING_M1_REVIEW
+version: m1-thresholds-v1
+
+single_gpu:
+  backend: vLLM
+  dtype: bfloat16
+  gpu_memory_utilization: 0.92
+  context: "main working length; exact value frozen after BASE pilot"
+  must_be_measured: true
+
+thresholds:
+  daily_ttft_p95_ms: 800
+  daily_tpot_p50_ms: 50
+  ttfa_turn_p95_ms: 1200
+  audio_rtf_gen_max: 1.0
+  interruption_stop_p95_ms: 600
+  interruption_success_min: 0.95
+  persona_identity_min: 0.98
+  daily_agent_success_min: 0.90
+  critical_false_completion_max: 0
+  critical_false_state_max: 0
+  critical_unauthorized_action_max: 0
+  repetition_rate_max: 0.01
+  core_accuracy_drop_max_pp: 3.0
+  stability_min_hours: 1
+  request_success_min: 0.99
+  severe_oom_or_leak_max: 0
+  math_must_report_separately: true
+  duplex_control_must_be_measured: true
+  weights_unchanged: true
+  raw_logs_and_case_ids_required: true
+
+status_values: [PASS, FAIL, BLOCKED, NOT_APPLICABLE, PARTIAL_PASS]
+
+rules:
+  - "BLOCKED is never converted to PASS."
+  - "A total weighted score must not cancel severe false completion or unauthorized action."
+  - "Subset scores must be labelled local subset, not official full-split scores."
+  - "Language-only acceptance must not be described as full-modal acceptance."
+  - "If Omni single-GPU is blocked, dual-GPU feasibility may be proposed only after user approval."

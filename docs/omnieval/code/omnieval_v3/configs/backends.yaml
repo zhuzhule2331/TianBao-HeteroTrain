@@ -1,0 +1,129 @@
+# OmniEval V3 inference backends.
+# All addresses are loopback-only test ports.  Production 8025/8030 are never
+# started, stopped, or modified by this project.
+protocol: omnieval-v3
+frozen_at: "2026-12-06"
+status: PROVISIONAL_PENDING_P1_SMOKE
+
+standard_vllm:
+  python: /workspace/.venv/bin/python
+  python_version: "3.12.14"
+  torch: "2.13.0+cu129"
+  cuda_runtime: "12.9"
+  vllm: "0.28.0+cu129"
+  transformers: "5.16.1"
+  cli: /workspace/.venv/bin/vllm
+  port: 18025
+  host: 127.0.0.1
+  served_name: minicpm-o-4_5
+  launch:
+    - vllm
+    - serve
+    - "{model_path}"
+    - --served-model-name
+    - "{served_name}"
+    - --host
+    - 127.0.0.1
+    - --port
+    - "18025"
+    - --dtype
+    - bfloat16
+    - --tensor-parallel-size
+    - "1"
+    - --pipeline-parallel-size
+    - "1"
+    - --gpu-memory-utilization
+    - "0.92"
+    - --max-model-len
+    - "4096"
+    - --trust-remote-code
+  environment:
+    CUDA_VISIBLE_DEVICES: "1"   # user-directed first execution GPU; freeze after P1 smoke
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+  endpoints:
+    health: /health
+    models: /v1/models
+    chat: /v1/chat/completions
+    completions: /v1/completions
+    metrics: /metrics
+  native_duplex: false
+  notes: >
+    Standard vLLM exposes no /v1/duplex or /v1/realtime WebSocket. It is the
+    P1 language/image/video/audio-input baseline only. Audio output and native
+    full-duplex require the Omni backend.
+
+omni_vllm:
+  python: /workspace/.venv-omni/bin/python
+  python_version: "3.12.14"
+  torch: "2.13.0+cu129"
+  cuda_runtime: "12.9"
+  vllm: "0.28.0+cu129"
+  vllm_omni: "0.28.0"
+  transformers: "5.14.1"
+  cli: /workspace/.venv-omni/bin/vllm-omni
+  port: 18030
+  host: 127.0.0.1
+  served_name: minicpm-o-4_5
+  deploy_config: /workspace/llm/MiniCPM-Omni/config/minicpmo_4_5_2gpu_3090.yaml
+  deploy_config_sha256: 4b72777e53be3db02ceaded94be39a66efee51c14ed219ac249019047f91c50f
+  launch:
+    - vllm-omni
+    - serve
+    - "{model_path}"
+    - --omni
+    - --deploy-config
+    - "{deploy_config}"
+    - --served-model-name
+    - "{served_name}"
+    - --trust-remote-code
+    - --host
+    - 127.0.0.1
+    - --port
+    - "18030"
+  environment:
+    CUDA_VISIBLE_DEVICES: "0,1"
+    VLLM_WSL2_ENABLE_PIN_MEMORY: "1"
+    PYTHONUNBUFFERED: "1"
+  endpoints_installed_source:
+    duplex_websocket: /v1/duplex
+    realtime_websocket: /v1/realtime
+    realtime_duplex_query: "/v1/realtime?duplex=1"
+    chat: /v1/chat/completions
+    models: /v1/models
+  installed_source_evidence:
+    - /workspace/.venv-omni/lib/python3.12/site-packages/vllm_omni/entrypoints/openai/api_server.py
+    - /workspace/.venv-omni/lib/python3.12/site-packages/vllm_omni/experimental/fullduplex/minicpmo45/serving_adapter.py
+    - /workspace/.venv-omni/lib/python3.12/site-packages/vllm_omni/experimental/fullduplex/DESIGN.md
+  native_duplex:
+    status: SOURCE_CONFIRMED_NOT_RUNTIME_TESTED
+    enable_condition: "deploy config stage/session_mode == duplex"
+    config_value: duplex
+    max_sessions_in_local_config: 1
+    evidence_scope: "installed source + local deploy config; no live session in P0"
+  single_gpu:
+    status: BLOCKED_NO_SINGLE_GPU_DEPLOY_CONFIG
+    note: >
+      The checked-in config assigns Thinker to GPU0 and Talker/Code2Wav to
+      GPU1. A single-GPU Omni profile does not exist yet. P1 will not claim
+      single-GPU Omni until a reviewed one-GPU stage budget is created and
+      measured.
+  stage_budget_from_local_config:
+    stage0_thinker: {device: "0", gpu_memory_utilization: 0.92, max_model_len: 4096, enforce_eager: true}
+    stage1_talker: {device: "1", gpu_memory_utilization: 0.55, enforce_eager: false}
+    stage2_code2wav: {device: "1", gpu_memory_utilization: 0.35, max_model_len: 65536, enforce_eager: true}
+  notes: >
+    The three stage utilizations are per-stage, not additive on one GPU. The
+    deployment is a functional stage split, not language-model PP=2.
+
+external_tts:
+  port: 8030
+  path: /workspace/llm/MiniCPM-Omni/tianbao_tts/server.py
+  role: external_serialized_TTS_comparison_only
+  native_duplex: false
+  notes: "Must never be reported as native full-duplex."
+
+production_services:
+  port_8025: DO_NOT_TOUCH
+  port_8030: DO_NOT_TOUCH
+  note: "P0 observed no listener on 8025/8030. This does not authorise starting or replacing them."

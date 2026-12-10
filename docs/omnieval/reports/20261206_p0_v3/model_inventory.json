@@ -1,0 +1,595 @@
+{
+  "registry": "omnieval_v3/configs/models.yaml",
+  "protocol": "omnieval-v3",
+  "model_order": [
+    "BASE",
+    "FFT2516"
+  ],
+  "models": {
+    "BASE": {
+      "id": "BASE",
+      "path": "/workspace/models/MiniCPM-o-4_5",
+      "kind": "merged_full_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true,
+          "sha256": "b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d",
+          "expected": "b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d",
+          "match": true
+        },
+        "model.safetensors.index.json": {
+          "present": true,
+          "sha256": "e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7",
+          "expected": "e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7",
+          "match": true
+        },
+        "tokenizer.json": {
+          "present": true,
+          "sha256": "6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d",
+          "expected": "6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d",
+          "match": true
+        },
+        "tokenizer_config.json": {
+          "present": true,
+          "sha256": "cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813",
+          "expected": "cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813",
+          "match": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": true,
+            "bytes": 5273477136
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": true,
+            "bytes": 5301855080
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": true,
+            "bytes": 5301855048
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": true,
+            "bytes": 2866549964
+          }
+        ],
+        "missing_shards": [],
+        "complete": true,
+        "expected_incomplete": false,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 18743737228
+      },
+      "errors": [],
+      "ok": true
+    },
+    "FFT2516": {
+      "id": "FFT2516",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516",
+      "kind": "merged_full_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true,
+          "sha256": "b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d",
+          "expected": "b0c03cf9f0cfc1178ade50e4ba62727ca7a77aa6a6a71eda6668d8f289e96c1d",
+          "match": true
+        },
+        "model.safetensors.index.json": {
+          "present": true,
+          "sha256": "e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7",
+          "expected": "e578de05a95804bb15237a6fd7c236414e0160cd76751da82c9f7f0d134596e7",
+          "match": true
+        },
+        "tokenizer.json": {
+          "present": true,
+          "sha256": "6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d",
+          "expected": "6d55eb34389b8c87403763cc1d80447d91c85c7cd39cd5e3c0dc2d49edad989d",
+          "match": true
+        },
+        "tokenizer_config.json": {
+          "present": true,
+          "sha256": "cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813",
+          "expected": "cb1325fdb3b0b9f38b64607399d3e163fbe32bf49c273c229755a0dbce83f813",
+          "match": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": true,
+            "bytes": 5273477168
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": true,
+            "bytes": 5301855104
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": true,
+            "bytes": 5301855080
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": true,
+            "bytes": 2866549996
+          }
+        ],
+        "missing_shards": [],
+        "complete": true,
+        "expected_incomplete": false,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 18743737348
+      },
+      "errors": [],
+      "ok": true
+    },
+    "QLORA_V4": {
+      "id": "QLORA_V4",
+      "path": "/workspace/loratrain/runs/personality_qlora_20261123_215800/best_adapter",
+      "kind": "lora_adapter",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": false
+        },
+        "model.safetensors.index.json": {
+          "present": false
+        },
+        "tokenizer.json": {
+          "present": false
+        },
+        "tokenizer_config.json": {
+          "present": false
+        },
+        "adapter_config.json": {
+          "present": true
+        },
+        "adapter_model.safetensors": {
+          "present": true
+        },
+        "adapter_config": {
+          "r": 8,
+          "lora_alpha": 16,
+          "target_modules": [
+            "v_proj",
+            "q_proj"
+          ],
+          "base_model_name_or_path": "/workspace/models/MiniCPM-o-4_5"
+        },
+        "base_model_exists": true
+      },
+      "errors": [],
+      "ok": true
+    },
+    "QLORA_V3_HISTORICAL": {
+      "id": "QLORA_V3_HISTORICAL",
+      "path": "/workspace/loratrain/runs/personality_qlora_20261123_212519/best_adapter",
+      "kind": "lora_adapter",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": false
+        },
+        "model.safetensors.index.json": {
+          "present": false
+        },
+        "tokenizer.json": {
+          "present": false
+        },
+        "tokenizer_config.json": {
+          "present": false
+        },
+        "adapter_config.json": {
+          "present": true
+        },
+        "adapter_model.safetensors": {
+          "present": true
+        },
+        "adapter_config": {
+          "r": 8,
+          "lora_alpha": 16,
+          "target_modules": [
+            "q_proj",
+            "v_proj"
+          ],
+          "base_model_name_or_path": "/workspace/models/MiniCPM-o-4_5"
+        },
+        "base_model_exists": true
+      },
+      "errors": [],
+      "ok": true
+    },
+    "TRAIN_STATE": {
+      "id": "TRAIN_STATE",
+      "path": "/workspace/loratrain/runs/master_adamw/tianbao_scale_v2_fast_1m6vde5g/morning_long_recover_nsipeazy/training/ckpt_002516",
+      "kind": "train_state",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": false
+        },
+        "model.safetensors.index.json": {
+          "present": false
+        },
+        "tokenizer.json": {
+          "present": false
+        },
+        "tokenizer_config.json": {
+          "present": false
+        },
+        "entries": 3
+      },
+      "errors": [],
+      "ok": true
+    },
+    "INCOMPLETE_STEP792": {
+      "id": "INCOMPLETE_STEP792",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-Step792",
+      "kind": "incomplete_export_no_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true
+        },
+        "model.safetensors.index.json": {
+          "present": true
+        },
+        "tokenizer.json": {
+          "present": true
+        },
+        "tokenizer_config.json": {
+          "present": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          }
+        ],
+        "missing_shards": [
+          "model-00001-of-00004.safetensors",
+          "model-00002-of-00004.safetensors",
+          "model-00003-of-00004.safetensors",
+          "model-00004-of-00004.safetensors"
+        ],
+        "complete": false,
+        "expected_incomplete": true,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 0
+      },
+      "errors": [],
+      "ok": true
+    },
+    "INCOMPLETE_STEP1792": {
+      "id": "INCOMPLETE_STEP1792",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-Step1792",
+      "kind": "incomplete_export_no_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true
+        },
+        "model.safetensors.index.json": {
+          "present": true
+        },
+        "tokenizer.json": {
+          "present": true
+        },
+        "tokenizer_config.json": {
+          "present": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          }
+        ],
+        "missing_shards": [
+          "model-00001-of-00004.safetensors",
+          "model-00002-of-00004.safetensors",
+          "model-00003-of-00004.safetensors",
+          "model-00004-of-00004.safetensors"
+        ],
+        "complete": false,
+        "expected_incomplete": true,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 0
+      },
+      "errors": [],
+      "ok": true
+    },
+    "INCOMPLETE_STEP1892": {
+      "id": "INCOMPLETE_STEP1892",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-za8smuq8-Step1892",
+      "kind": "incomplete_export_no_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true
+        },
+        "model.safetensors.index.json": {
+          "present": true
+        },
+        "tokenizer.json": {
+          "present": true
+        },
+        "tokenizer_config.json": {
+          "present": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          }
+        ],
+        "missing_shards": [
+          "model-00001-of-00004.safetensors",
+          "model-00002-of-00004.safetensors",
+          "model-00003-of-00004.safetensors",
+          "model-00004-of-00004.safetensors"
+        ],
+        "complete": false,
+        "expected_incomplete": true,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 0
+      },
+      "errors": [],
+      "ok": true
+    },
+    "INCOMPLETE_STEP1900": {
+      "id": "INCOMPLETE_STEP1900",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-nsipeazy-Step1900",
+      "kind": "incomplete_export_no_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true
+        },
+        "model.safetensors.index.json": {
+          "present": true
+        },
+        "tokenizer.json": {
+          "present": true
+        },
+        "tokenizer_config.json": {
+          "present": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          }
+        ],
+        "missing_shards": [
+          "model-00001-of-00004.safetensors",
+          "model-00002-of-00004.safetensors",
+          "model-00003-of-00004.safetensors",
+          "model-00004-of-00004.safetensors"
+        ],
+        "complete": false,
+        "expected_incomplete": true,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 0
+      },
+      "errors": [],
+      "ok": true
+    },
+    "INCOMPLETE_STEP2438": {
+      "id": "INCOMPLETE_STEP2438",
+      "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-za6n9770-Step2438",
+      "kind": "incomplete_export_no_weights",
+      "exists": true,
+      "checks": {
+        "config.json": {
+          "present": true
+        },
+        "model.safetensors.index.json": {
+          "present": true
+        },
+        "tokenizer.json": {
+          "present": true
+        },
+        "tokenizer_config.json": {
+          "present": true
+        },
+        "shards": [
+          {
+            "name": "model-00001-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00002-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00003-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          },
+          {
+            "name": "model-00004-of-00004.safetensors",
+            "present": false,
+            "bytes": 0
+          }
+        ],
+        "missing_shards": [
+          "model-00001-of-00004.safetensors",
+          "model-00002-of-00004.safetensors",
+          "model-00003-of-00004.safetensors",
+          "model-00004-of-00004.safetensors"
+        ],
+        "complete": false,
+        "expected_incomplete": true,
+        "tensor_count": 1414,
+        "shard_count": 4,
+        "safetensors_bytes": 0
+      },
+      "errors": [],
+      "ok": true
+    }
+  },
+  "required_models_ok": true,
+  "ok": true,
+  "tensor_audit": {
+    "source": "model_tensor_audit.json",
+    "tensor_count": 1414,
+    "changed_tensors": 386,
+    "unchanged_tensors": 1028,
+    "by_prefix": {
+      "apm": {
+        "count": 367,
+        "changed": 0,
+        "unchanged": 367
+      },
+      "audio_projection_layer": {
+        "count": 4,
+        "changed": 0,
+        "unchanged": 4
+      },
+      "llm": {
+        "count": 399,
+        "changed": 386,
+        "unchanged": 13
+      },
+      "resampler": {
+        "count": 13,
+        "changed": 0,
+        "unchanged": 13
+      },
+      "tts": {
+        "count": 194,
+        "changed": 0,
+        "unchanged": 194
+      },
+      "vpm": {
+        "count": 437,
+        "changed": 0,
+        "unchanged": 437
+      }
+    },
+    "non_llm_all_identical": true,
+    "llm_changed_count": 386,
+    "llm_all_changed": false,
+    "expected_updated_tensors": 399,
+    "updated_tensor_count_matches": false,
+    "unchanged_llm_tensors": [
+      "llm.model.layers.24.input_layernorm.weight",
+      "llm.model.layers.26.input_layernorm.weight",
+      "llm.model.layers.27.input_layernorm.weight",
+      "llm.model.layers.28.input_layernorm.weight",
+      "llm.model.layers.29.input_layernorm.weight",
+      "llm.model.layers.30.input_layernorm.weight",
+      "llm.model.layers.30.self_attn.q_norm.weight",
+      "llm.model.layers.31.input_layernorm.weight",
+      "llm.model.layers.32.input_layernorm.weight",
+      "llm.model.layers.33.input_layernorm.weight",
+      "llm.model.layers.34.input_layernorm.weight",
+      "llm.model.layers.35.input_layernorm.weight",
+      "llm.model.layers.7.self_attn.k_norm.weight"
+    ],
+    "nonfinite_counts": {
+      "llm": {
+        "tensors": 386,
+        "nan": 0,
+        "inf": 0,
+        "examples": []
+      }
+    },
+    "fft_shard_sha256_matches_export": true,
+    "base_shard_sha256_matches_prior_p0d": true,
+    "elapsed_s": 324.41
+  },
+  "identity_corrections": [
+    {
+      "item": "QLORA_V4",
+      "prior_p0d_path": ".../personality_qlora_20261123_212519/best_adapter",
+      "v3_path": ".../personality_qlora_20261123_215800/best_adapter",
+      "reason": "215800 is persona_identity_v4_sft; 212519 is v3 data; V3 document path is authoritative."
+    },
+    {
+      "item": "updated_tensors",
+      "export_claim": 399,
+      "bytewise_changed": 386,
+      "unchanged": 1028,
+      "reason": "Export report updated_tensors counts considered LLM tensors; 13 norm tensors are byte-identical to BASE. Changed elements 8,189,149,952 of 8,189,195,264 LLM elements."
+    }
+  ],
+  "generated_at": "2026-12-06"
+}

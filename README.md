@@ -20,6 +20,61 @@ The useful engineering question is narrow and real: **how do you fit an 8.19B fu
 
 The full claim ledger is [`benchmarks/claims.json`](benchmarks/claims.json). Machine-readable aggregate values are in [`benchmarks/verified_metrics.json`](benchmarks/verified_metrics.json). Read [`docs/limitations.md`](docs/limitations.md) before quoting any number.
 
+## TianBao OmniEval — Post-training Evaluation
+
+The training backbone above is followed by **TianBao OmniEval V3.1**, a post-training evaluation project for MiniCPM-o 4.5 on a single consumer GPU. It asks whether the trained language backbone can actually serve language, long context, images, audio input, video, and agent-style interactions at usable latency and with honest evidence boundaries.
+
+The first completed baseline is **BASE** on one RTX 3090 24 GiB through the standard vLLM backend. It is deliberately separated from the training engine: no new training, no checkpoint modification, and no production service change.
+
+### Measured single-GPU baseline
+
+| Item | Measured value |
+|---|---|
+| Hardware | 1 × RTX 3090 24 GiB; BF16; TP=1, PP=1 |
+| Backend | vLLM 0.28.0+cu129; eager mode; prefix caching off |
+| Context / utilization | 4096 tokens / 0.92 |
+| Model loading | 17.14 GiB |
+| KV cache | 19,408 tokens total; 4.74× theoretical capacity at 4096 tokens/request |
+| Formal token matrix | 56/56 legal cells; 5 warmups + 30 measured prompts each; 1,680/1,680 measured requests successful |
+| Short-input latency | TTFT about 88–120 ms; TPOT P50 37.8–46.5 ms/token |
+| 2048 → 64 | TTFT P50 781 ms; TPOT P50 43.5 ms |
+| GSM8K / C-Eval / CMMLU | 88.00% / 73.20% / 77.76% |
+| IFEval prompt strict | 435/541 (80.4%) |
+| ChartQA / OCRBench | 2036/2500 (81.4%) / 859/1000 (85.9%) |
+| MMAU Test-mini local subset | 146/200 (73.0%) |
+| One-hour soak | 2,201/2,201 successful; TTFT P50 111.4 ms; drift +0.9% |
+| P0 CPU tests | 38/38 |
+
+![TTFT vs input tokens](docs/omnieval/docs/images/ttft_vs_input.svg)
+
+![TPOT heatmap](docs/omnieval/docs/images/tpot_heatmap.svg)
+
+![Capability scores](docs/omnieval/docs/images/capability_scores.svg)
+
+![One-hour stability](docs/omnieval/docs/images/stability_1h.svg)
+
+### Artifacts and reproduction
+
+- [Detailed OmniEval README](docs/omnieval/README.md)
+- [P1 formal report (v3.1 archival revision)](docs/omnieval/P1_FORMAL_REPORT_v3.1.md)
+- [Known limitations](docs/omnieval/KNOWN_LIMITATIONS.md)
+- [Reproduction notes](docs/omnieval/REPRODUCIBILITY.md)
+- [Token matrix CSV](docs/omnieval/data/TOKEN_MATRIX.csv)
+- [Baseline results CSV](docs/omnieval/data/BASELINE_RESULTS.csv)
+- [Public slim release zip](docs/omnieval/releases/TianBao-OmniEval-v3.1-P1-Base-20261208.zip)
+
+The public artifacts use `/workspace` as a placeholder root and contain no weights, datasets, private corpora, server hostnames, or credentials.
+
+### What is not complete
+
+- Step 2516 same-protocol regression. The language-backbone export exists, but P3 has not started.
+- Repetition / catastrophic-forgetting analysis, native full-duplex, TTFA/RTF/inter-chunk/interruption metrics.
+- Real agent tool execution and terminal-state assertions; the P1 agent run is text-side diagnostic only.
+- Dual-GPU PP=2 and Omni stage comparison.
+- Simulation and real-robot demonstrations.
+
+The P1 status is **COMPLETE_WITH_PARTIALS**: standard vLLM BASE single-GPU is measured; native Omni/duplex is blocked; agent execution is not claimed.
+
 ## Why the problem is difficult
 
 An 8.19B model in BF16 has about **15.25 GiB** of weights before gradients, FP32 master weights, or AdamW moments. A conventional full-parameter AdamW training state needs:
