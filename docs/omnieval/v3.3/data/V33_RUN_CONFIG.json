@@ -1,0 +1,55 @@
+{
+  "experiment": "V3.3 Post-training Regression and Model Comparison",
+  "date": "2026-12-11",
+  "timezone": "Asia/Shanghai",
+  "models": {
+    "Base": "/workspace/models/MiniCPM-o-4_5",
+    "QLoRA": "/workspace/llm/MiniCPM/loratrain/runs/personality_qlora_20261123_215800/best_adapter",
+    "Step2516": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516"
+  },
+  "servers": {
+    "Step2516": {
+      "port": 18025,
+      "gpu": 0,
+      "served_model": "step2516"
+    },
+    "QLoRA": {
+      "port": 18026,
+      "gpu": 1,
+      "served_model": "qlora",
+      "base_alias": "qlora-base"
+    }
+  },
+  "fixed_inference": {
+    "dtype": "bfloat16",
+    "max_model_len": 4096,
+    "gpu_memory_utilization": 0.92,
+    "tensor_parallel_size": 1,
+    "pipeline_parallel_size": 1,
+    "enforce_eager": true,
+    "prefix_caching": false,
+    "enable_thinking": false
+  },
+  "core_manifest": "V33_CORE_MANIFEST.jsonl",
+  "core_counts": {
+    "GSM8K": 100,
+    "IFEval": 100,
+    "FollowBench": 100,
+    "persona_heldout": 24
+  },
+  "general_manifest": "V33_GENERAL_MANIFEST.jsonl",
+  "general_counts": {
+    "CEval": 100,
+    "CMMLU": 100
+  },
+  "production_ports_touched": false,
+  "gpu1_display_service_stopped": false,
+  "training_started": false,
+  "weights_modified": false,
+  "notes": [
+    "Base text/agent raw outputs are reused from the frozen P1 BASE run for identical sample IDs.",
+    "QLoRA is served by vLLM LoRA on the same Base weights; it is not a merged checkpoint.",
+    "Step2516 and QLoRA run on different GPUs; cross-GPU latency is not a training-effect claim.",
+    "No official FullDuplexBench/ChartQA/MVBench/AISHELL score is claimed in this increment."
+  ]
+}

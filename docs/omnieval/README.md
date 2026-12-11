@@ -4,7 +4,11 @@
 > [`v3.2/README.md`](v3.2/README.md). They do not change the V3.1 single-GPU baseline
 > or constitute an M1 pass.
 >
-> **V3.2.1 addendum (2026-12-11):** paired B0/B1 reliability guard, audit
+> **V3.3 addendum (2026-12-11):** Base/QLoRA/Step2516 regression results are in
+> [`v3.3/README.md`](v3.3/README.md). Step2516 is not a deployment candidate;
+> see the report for GSM8K/IFEval regressions and the PARTIAL scope.
+>
+> > **V3.2.1 addendum (2026-12-11):** paired B0/B1 reliability guard, audit
 > corrections, and failure evidence are in
 > [`v3.2.1/README.md`](v3.2.1/README.md). B1 is a client-assisted VAD/turn gate,
 > not a model-native improvement; real playback and Stage2 per-request timing

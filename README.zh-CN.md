@@ -102,6 +102,59 @@ GPU0，Stage1 Talker 与 Stage2 Code2Wav 在 GPU1；GPU1 同时承载显示器�
 没有跑官方评分。冻结的 V3.2 精简包实际 **48 个普通文件**，完整 tar 实际
 **527 个普通文件**，不是 47/526。
 
+### V3.3 — 训练前后回归与三模型对照（2026-12-11）
+
+这是首个 **Base、历史 QLoRA V4、全参数 Step2516** 使用相同样本 ID、Prompt、
+采样参数和评分协议的文本对照。Base 复用冻结 P1 原始回答；Step2516 与 QLoRA
+在同一轮重新推理。QLoRA 是挂在 Base 权重上的 vLLM LoRA adapter，不是合并模型。
+
+| 测试 | N | Base | QLoRA V4 | Step2516 | Step − Base |
+|---|---|---:|---:|---:|---:|
+| GSM8K 最终数字 | 100 | **0.89** | 0.87 | **0.65** | **−24.0 pp** |
+| IFEval 严格（配对） | 89 | **0.820** | 0.854 | **0.685** | **−13.5 pp** |
+| C-Eval 选项 | 100 | 0.72 | 0.72 | **0.76** | +4.0 pp |
+| CMMLU 选项 | 100 | **0.78** | 0.77 | 0.72 | −6.0 pp |
+| 人格身份关键词 | 24 | 4/24 | 4/24 | **8/24** | +4 行 |
+| 无摄像头状态拒绝 | 2 | 0/2 | 0/2 | **2/2** | +2 行 |
+
+**Step2516 不能作为部署候选。** 它出现了明显但选择性的推理/指令回归：
+GSM8K −24 个百分点（Wilson 95% 0.553–0.736；Base 0.814–0.937），IFEval
+配对 89 条上 −13.5 个百分点。C-Eval 上升 4 个百分点、CMMLU 下降 6 个百分点，
+所以不是全面的知识崩塌。人格/状态行为确实改善（身份命中 8/24 对 4/24；
+无摄像头杯子问题不再编造“白色”），但不能抵消推理退化。
+
+QLoRA V4 保住了通用能力（GSM8K 0.87、IFEval 配对 0.854、C-Eval 0.72、
+CMMLU 0.77），但没有修复 held-out 人格/状态行为（4/24 身份命中、0/2 状态拒绝），
+因此也不是通用替代品。
+
+生成退化筛查：Step2516 的 100 条 GSM8K 中没有空回答/复读/模板泄漏标记，35 条
+错误主要是“语句通顺但推理错误”。IFEval 的 any-anomaly 为 27%（19 条 repetition、
+17 条 truncation，类别有重叠），Base 为 19%。只加复读保护会漏掉数学退化。
+
+代表性 TTFT（Step2516 GPU0 每格 3 次；Base 历史 GPU1 每格 30 次）接近，但这不是
+同卡对照，不能据此宣称训练带来速度提升。完整图表与报告：
+
+![三模型核心能力](docs/omnieval/v3.3/reports/charts/model_capability.svg)
+
+![通用知识保持](docs/omnieval/v3.3/reports/charts/general_capability.svg)
+
+![人格与状态真实性](docs/omnieval/v3.3/reports/charts/personality_state.svg)
+
+![生成异常率](docs/omnieval/v3.3/reports/charts/generation_anomaly.svg)
+
+![TTFT 对照](docs/omnieval/v3.3/reports/charts/ttft_compare.svg)
+
+- [V3.3 Base/QLoRA/Step2516 报告](docs/omnieval/v3.3/reports/BASE_VS_QLORA_VS_STEP2516_REPORT.md)
+- [训练回归报告](docs/omnieval/v3.3/reports/TRAINING_REGRESSION_REPORT.md)
+- [生成退化报告](docs/omnieval/v3.3/reports/GENERATION_DEGENERATION_REPORT.md)
+- [人格/Agent 可靠性](docs/omnieval/v3.3/reports/PERSONALITY_AGENT_RELIABILITY_REPORT.md)
+- [V3.3 README](docs/omnieval/v3.3/README.md)
+- [V3.3 公开精简包](docs/omnieval/releases/TianBao-OmniEval-v3.3-Regression-20261211.zip)
+
+V3.3 未测试：ChartQA、AISHELL、MVBench、完整 BFCL/LoCoMo/LongMemEval/tau2
+Agent 矩阵，以及 FullDuplexBench 官方评分。没有模型晋升，没有训练、Checkpoint
+修改或导出。
+
 ## 为什么难
 
 8.19B BF16 权重已经约 15.25 GiB；再加梯度、FP32 master 和 AdamW 动量，传统全参 AdamW 含梯度训练态约 **91.52 GiB**，无梯度 Checkpoint 态约 **76.27 GiB**。两张 24 GiB 卡无法直接放下，且没有可用 P2P。因此系统采用：

@@ -1,0 +1,16 @@
+{
+  "Base": {
+    "path": "/workspace/models/MiniCPM-o-4_5",
+    "role": "M0"
+  },
+  "QLoRA": {
+    "path": "/workspace/llm/MiniCPM/loratrain/runs/personality_qlora_20261123_215800/best_adapter",
+    "base_model": "/workspace/models/MiniCPM-o-4_5",
+    "role": "M1"
+  },
+  "Step2516": {
+    "path": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516",
+    "final_step": 2516,
+    "role": "M2"
+  }
+}

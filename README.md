@@ -155,6 +155,63 @@ not normal early answers. FullDuplexBench is present locally with **890**
 samples; official scoring was not run. The frozen V3.2 slim zip actually has
 **48 regular files**, and the full tar has **527 regular files**, not 47/526.
 
+### V3.3 — post-training regression and model comparison (2026-12-11)
+
+This is the first **Base vs historical QLoRA V4 vs full-parameter Step2516**
+paired text comparison. Base rows reuse the frozen P1 raw outputs for identical
+sample IDs; Step2516 and QLoRA use the same frozen prompts and decoding settings.
+The QLoRA is a vLLM LoRA adapter on the same Base weights, not a merged model.
+
+| Test | N | Base | QLoRA V4 | Step2516 | Step − Base |
+|---|---|---:|---:|---:|---:|
+| GSM8K final-number | 100 | **0.89** | 0.87 | **0.65** | **−24.0 pp** |
+| IFEval strict (paired) | 89 | **0.820** | 0.854 | **0.685** | **−13.5 pp** |
+| C-Eval letter | 100 | 0.72 | 0.72 | **0.76** | +4.0 pp |
+| CMMLU letter | 100 | **0.78** | 0.77 | 0.72 | −6.0 pp |
+| Persona identity keyword | 24 | 4/24 | 4/24 | **8/24** | +4 rows |
+| No-camera state refusal | 2 | 0/2 | 0/2 | **2/2** | +2 rows |
+
+**Step2516 is not a deployment candidate.** It has a large, selective reasoning
+and instruction regression: GSM8K −24 pp (Wilson 95% 0.553–0.736 vs Base
+0.814–0.937), IFEval −13.5 pp on the paired 89 rows. C-Eval rose 4 pp while CMMLU
+fell 6 pp, so this is not uniform knowledge collapse. Its persona/state behavior
+improved (identity hits 8/24 vs 4/24; the no-camera cup case is refused instead
+of asserting “white”), but that does not offset the reasoning loss.
+
+QLoRA V4 preserves general capability (GSM8K 0.87, IFEval 0.854 paired, C-Eval
+0.72, CMMLU 0.77) but does **not** repair the held-out persona/state behavior
+(4/24 identity hits, 0/2 state refusals). It is not a general replacement either.
+
+Generation screen: Step2516 GSM8K has no empty/repetition/template flags in the
+100-row screen; its 35 errors are coherent-but-wrong reasoning. IFEval has 27%
+any-anomaly (19 repetition, 17 truncation; overlapping) vs Base 19%. A
+repetition-only guard would miss the math regression.
+
+Representative TTFT (Step2516 GPU0, 3 runs/cell; Base historical GPU1, 30
+runs/cell) is similar, but this is **not a same-GPU speed comparison** and does
+not support a training-speed claim. Full chart and report links are below.
+
+![Model capability](docs/omnieval/v3.3/reports/charts/model_capability.svg)
+
+![General knowledge](docs/omnieval/v3.3/reports/charts/general_capability.svg)
+
+![Personality and state](docs/omnieval/v3.3/reports/charts/personality_state.svg)
+
+![Generation anomalies](docs/omnieval/v3.3/reports/charts/generation_anomaly.svg)
+
+![TTFT comparison](docs/omnieval/v3.3/reports/charts/ttft_compare.svg)
+
+- [V3.3 Base vs QLoRA vs Step2516 report](docs/omnieval/v3.3/reports/BASE_VS_QLORA_VS_STEP2516_REPORT.md)
+- [Training regression report](docs/omnieval/v3.3/reports/TRAINING_REGRESSION_REPORT.md)
+- [Generation degeneration report](docs/omnieval/v3.3/reports/GENERATION_DEGENERATION_REPORT.md)
+- [Personality/agent reliability](docs/omnieval/v3.3/reports/PERSONALITY_AGENT_RELIABILITY_REPORT.md)
+- [V3.3 README](docs/omnieval/v3.3/README.md)
+- [V3.3 public slim zip](docs/omnieval/releases/TianBao-OmniEval-v3.3-Regression-20261211.zip)
+
+Not tested in V3.3: ChartQA, AISHELL, MVBench, full BFCL/LoCoMo/LongMemEval/tau2
+agent matrix, and official FullDuplexBench scoring. No model was promoted; no
+training, checkpoint modification, or export was performed.
+
 ### What is not complete
 
 - Step 2516 same-protocol regression. The language-backbone export exists, but P3 has not started.

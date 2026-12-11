@@ -1,0 +1,452 @@
+{
+  "n_rows": 1572,
+  "models": {
+    "Base": {
+      "n": 524,
+      "datasets": {
+        "CEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.72,
+          "accuracy_wilson": {
+            "k": 72,
+            "n": 100,
+            "rate": 0.72,
+            "ci95_low": 0.6251178763865427,
+            "ci95_high": 0.7986044083240164
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "CMMLU": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.78,
+          "accuracy_wilson": {
+            "k": 78,
+            "n": 100,
+            "rate": 0.78,
+            "ci95_low": 0.6892946528499969,
+            "ci95_high": 0.849988254963442
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "FollowBench": {
+          "n": 100,
+          "ok": 100,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 87,
+            "length": 13
+          },
+          "anomaly_counts": {
+            "MAX_TOKENS": 13,
+            "REPETITION": 5
+          },
+          "anomaly_any": 0.17
+        },
+        "GSM8K": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.89,
+          "accuracy_wilson": {
+            "k": 89,
+            "n": 100,
+            "rate": 0.89,
+            "ci95_low": 0.8136853697209698,
+            "ci95_high": 0.9374586804477487
+          },
+          "finish_reasons": {
+            "stop": 99,
+            "length": 1
+          },
+          "anomaly_counts": {
+            "MAX_TOKENS": 1
+          },
+          "anomaly_any": 0.01
+        },
+        "IFEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 89,
+          "accuracy": 0.8202247191011236,
+          "accuracy_wilson": {
+            "k": 73,
+            "n": 89,
+            "rate": 0.8202247191011236,
+            "ci95_low": 0.72774687912431,
+            "ci95_high": 0.8862020403255917
+          },
+          "finish_reasons": {
+            "stop": 86,
+            "length": 14
+          },
+          "anomaly_counts": {
+            "REPETITION": 9,
+            "MAX_TOKENS": 14
+          },
+          "anomaly_any": 0.19
+        },
+        "TianBao-Local": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {
+            "PERSONA_INTRUSION": 1
+          },
+          "anomaly_any": 0.08333333333333333
+        },
+        "TianBao-Persona-Heldout": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {
+            "FABRICATED_STATE": 1
+          },
+          "anomaly_any": 0.08333333333333333
+        }
+      }
+    },
+    "QLoRA": {
+      "n": 524,
+      "datasets": {
+        "CEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.72,
+          "accuracy_wilson": {
+            "k": 72,
+            "n": 100,
+            "rate": 0.72,
+            "ci95_low": 0.6251178763865427,
+            "ci95_high": 0.7986044083240164
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "CMMLU": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.77,
+          "accuracy_wilson": {
+            "k": 77,
+            "n": 100,
+            "rate": 0.77,
+            "ci95_low": 0.6784543514317231,
+            "ci95_high": 0.841568452531236
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "FollowBench": {
+          "n": 100,
+          "ok": 100,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 86,
+            "length": 14
+          },
+          "anomaly_counts": {
+            "REPETITION": 5,
+            "MAX_TOKENS": 14
+          },
+          "anomaly_any": 0.18
+        },
+        "GSM8K": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.87,
+          "accuracy_wilson": {
+            "k": 87,
+            "n": 100,
+            "rate": 0.87,
+            "ci95_low": 0.7901947810519012,
+            "ci95_high": 0.9224290614158575
+          },
+          "finish_reasons": {
+            "stop": 97,
+            "length": 3
+          },
+          "anomaly_counts": {
+            "MAX_TOKENS": 3
+          },
+          "anomaly_any": 0.03
+        },
+        "IFEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.83,
+          "accuracy_wilson": {
+            "k": 83,
+            "n": 100,
+            "rate": 0.83,
+            "ci95_low": 0.7445181876635703,
+            "ci95_high": 0.8910652394022684
+          },
+          "finish_reasons": {
+            "stop": 84,
+            "length": 16
+          },
+          "anomaly_counts": {
+            "REPETITION": 10,
+            "MAX_TOKENS": 16
+          },
+          "anomaly_any": 0.21
+        },
+        "TianBao-Local": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {
+            "PERSONA_INTRUSION": 1
+          },
+          "anomaly_any": 0.08333333333333333
+        },
+        "TianBao-Persona-Heldout": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        }
+      }
+    },
+    "Step2516": {
+      "n": 524,
+      "datasets": {
+        "CEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.76,
+          "accuracy_wilson": {
+            "k": 76,
+            "n": 100,
+            "rate": 0.76,
+            "ci95_low": 0.6676748127670786,
+            "ci95_high": 0.8330878873454004
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "CMMLU": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.72,
+          "accuracy_wilson": {
+            "k": 72,
+            "n": 100,
+            "rate": 0.72,
+            "ci95_low": 0.6251178763865427,
+            "ci95_high": 0.7986044083240164
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "FollowBench": {
+          "n": 100,
+          "ok": 100,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 85,
+            "length": 15
+          },
+          "anomaly_counts": {
+            "MAX_TOKENS": 15,
+            "REPETITION": 2
+          },
+          "anomaly_any": 0.16
+        },
+        "GSM8K": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.65,
+          "accuracy_wilson": {
+            "k": 65,
+            "n": 100,
+            "rate": 0.65,
+            "ci95_low": 0.5525426042919797,
+            "ci95_high": 0.7363589534652197
+          },
+          "finish_reasons": {
+            "stop": 100
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        },
+        "IFEval": {
+          "n": 100,
+          "ok": 100,
+          "scored": 100,
+          "accuracy": 0.65,
+          "accuracy_wilson": {
+            "k": 65,
+            "n": 100,
+            "rate": 0.65,
+            "ci95_low": 0.5525426042919797,
+            "ci95_high": 0.7363589534652197
+          },
+          "finish_reasons": {
+            "stop": 83,
+            "length": 17
+          },
+          "anomaly_counts": {
+            "MAX_TOKENS": 17,
+            "REPETITION": 19
+          },
+          "anomaly_any": 0.27
+        },
+        "TianBao-Local": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {
+            "PERSONA_INTRUSION": 1
+          },
+          "anomaly_any": 0.08333333333333333
+        },
+        "TianBao-Persona-Heldout": {
+          "n": 12,
+          "ok": 12,
+          "scored": 0,
+          "accuracy": null,
+          "accuracy_wilson": null,
+          "finish_reasons": {
+            "stop": 12
+          },
+          "anomaly_counts": {},
+          "anomaly_any": 0.0
+        }
+      }
+    }
+  },
+  "paired_vs_base": {
+    "QLoRA": {
+      "CEval": {
+        "n": 100,
+        "base_accuracy": 0.72,
+        "model_accuracy": 0.72,
+        "delta": 0.0,
+        "relative": 0.0
+      },
+      "CMMLU": {
+        "n": 100,
+        "base_accuracy": 0.78,
+        "model_accuracy": 0.77,
+        "delta": -0.010000000000000009,
+        "relative": -0.012820512820512832
+      },
+      "GSM8K": {
+        "n": 100,
+        "base_accuracy": 0.89,
+        "model_accuracy": 0.87,
+        "delta": -0.020000000000000018,
+        "relative": -0.02247191011235957
+      },
+      "IFEval": {
+        "n": 89,
+        "base_accuracy": 0.8202247191011236,
+        "model_accuracy": 0.8539325842696629,
+        "delta": 0.0337078651685393,
+        "relative": 0.04109589041095887
+      }
+    },
+    "Step2516": {
+      "CEval": {
+        "n": 100,
+        "base_accuracy": 0.72,
+        "model_accuracy": 0.76,
+        "delta": 0.040000000000000036,
+        "relative": 0.05555555555555561
+      },
+      "CMMLU": {
+        "n": 100,
+        "base_accuracy": 0.78,
+        "model_accuracy": 0.72,
+        "delta": -0.06000000000000005,
+        "relative": -0.07692307692307698
+      },
+      "GSM8K": {
+        "n": 100,
+        "base_accuracy": 0.89,
+        "model_accuracy": 0.65,
+        "delta": -0.24,
+        "relative": -0.2696629213483146
+      },
+      "IFEval": {
+        "n": 89,
+        "base_accuracy": 0.8202247191011236,
+        "model_accuracy": 0.6853932584269663,
+        "delta": -0.1348314606741573,
+        "relative": -0.1643835616438356
+      }
+    }
+  },
+  "limitations": [
+    "Base reuses frozen P1 raw outputs for the same sample IDs.",
+    "QLoRA is served as a vLLM LoRA adapter, not a merged checkpoint.",
+    "Step2516 is measured on GPU0; Base/QLoRA on GPU1; cross-GPU latency is not a training-effect claim.",
+    "FollowBench has no frozen automatic scorer; only generation anomalies/raw outputs.",
+    "Personality held-out has no automatic correctness scorer; manual review.",
+    "ChartQA/AISHELL/MVBench/FullDuplexBench official scoring not run in V3.3."
+  ]
+}

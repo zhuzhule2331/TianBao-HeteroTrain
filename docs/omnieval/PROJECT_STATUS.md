@@ -4,7 +4,14 @@
 > archived under `docs/omnieval/v3.2/`. It is a separate deployment-feasibility
 > experiment; P1 single-GPU M1 has not passed. See `v3.2/OMNIEVAL_V3_2_STAGE_REPORT.md`.
 >
-> **V3.2.1 addendum (2026-12-11):** a 13-case paired reliability guard is archived
+> **V3.3 addendum (2026-12-11):** the Base vs historical QLoRA V4 vs Step2516
+> paired text regression is archived under `docs/omnieval/v3.3/`. Step2516 is
+> **not a deployment candidate**: GSM8K 0.65 vs Base 0.89 and IFEval 0.685 vs
+> 0.820 on paired 89 rows, while C-Eval/CMMLU are mixed and persona/state
+> improves. The result is PARTIAL; ChartQA/AISHELL/MVBench and the full agent
+> matrix were not completed. No model was promoted.
+>
+> > **V3.2.1 addendum (2026-12-11):** a 13-case paired reliability guard is archived
 > under `docs/omnieval/v3.2.1/`. B0 strict 0/13, B1 strict 12/13 transport (with
 > 1200 ms gate latency); B1 is **client-assisted**, not model-native. D06
 > background speech still false-triggers; D04/D05 semantic recovery is 4/6 by
