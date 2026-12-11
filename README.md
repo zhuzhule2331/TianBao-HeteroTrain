@@ -211,6 +211,53 @@ not support a training-speed claim. Full chart and report links are below.
 Not tested in V3.3: ChartQA, AISHELL, MVBench, full BFCL/LoCoMo/LongMemEval/tau2
 agent matrix, and official FullDuplexBench scoring. No model was promoted; no
 training, checkpoint modification, or export was performed.
+### V3.4 — multimodal retention and final stage (2026-12-11)
+
+V3.4 adds the missing visual/audio check and a Base+System-Prompt control.
+
+| Test | N | Base | QLoRA V4 | Step2516 |
+|---|---:|---:|---:|---:|
+| ChartQA overall | 100/20 | 63/100 | 70% (20) | **74/100** |
+| ChartQA Human | 50/10 | 66% | 60% (10) | 70% |
+| ChartQA Augmented | 50/10 | 60% | 80% (10) | 78% |
+| AISHELL CER P50 | 30 | 0.000 | 0.000 | 0.049 |
+| AISHELL CER mean | 30 | 0.216 | 0.326 | **1.483** |
+| Persona identity (12 unique) | 12 | 2/12 | 2/12 | 4/12; **7/12 with prompt** |
+| No-camera refusal | 1 | 0/1 | 0/1 | 1/1 |
+
+**Visual ability is retained** on this ChartQA subset; Step2516 is actually
+higher than Base (74% vs 63%, 18 base-wrong→model-right vs 7 base-right→model-wrong).
+**Audio is not retained**: Step2516 has 9/30 `<|SOA|>…<|EOA|>` special-token
+cases, 886 insertions and CER mean 1.483 vs Base 0.216. This is a genuine
+multimodal regression, not a visual one.
+
+The Base + persona system prompt control gives identity 2/12 and state refusal
+0/1: **prompting Base does not reproduce the trained persona**. Step2516 + prompt
+improves identity to 7/12, but its GSM8K/IFEval regression remains. No model is
+promoted; Base remains the fallback.
+
+V3.4 also records the V3.3 evidence corrections: 524 executions are 324 core +
+200 general, not 524 held-out; the “24 persona” rows are 12 unique questions
+duplicated; Base IFEval 89/100 is due 11 NLTK `punkt_tab` scorer errors; and the
+V3.3 public manifests exposed full third-party/private prompts, so V3.4 public
+slim excludes them. The published V3.3 commit is not rewritten.
+
+![ChartQA retention](docs/omnieval/v3.4/reports/charts/chartqa_retention.svg)
+
+![AISHELL CER](docs/omnieval/v3.4/reports/charts/aishell_cer.svg)
+
+![G0-G4 persona prompt](docs/omnieval/v3.4/reports/charts/prompt_persona.svg)
+
+- [V3.4 README](docs/omnieval/v3.4/README.md)
+- [V3.3 evidence audit](docs/omnieval/v3.4/reports/V33_EVIDENCE_AUDIT.md)
+- [Final stage report](docs/omnieval/v3.4/reports/OMNIEVAL_FINAL_STAGE_REPORT_20261211.md)
+- [Training recovery plan](docs/omnieval/v3.4/reports/TRAINING_RECOVERY_PLAN.md)
+- [SVG whitespace fix](docs/omnieval/v3.4/reports/SVG_WHITESPACE_FIX.md)
+- [V3.4 public slim zip](docs/omnieval/releases/TianBao-OmniEval-v3.4-Multimodal-20261211.zip)
+
+OCRBench, TextVQA, MVBench, full Agent matrix, Step2516 Omni duplex and official
+FullDuplexBench were **NOT_TESTED** in V3.4. No PASS is fabricated.
+
 
 ### What is not complete
 

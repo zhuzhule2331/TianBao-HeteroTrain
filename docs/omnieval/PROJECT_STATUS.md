@@ -4,6 +4,12 @@
 > archived under `docs/omnieval/v3.2/`. It is a separate deployment-feasibility
 > experiment; P1 single-GPU M1 has not passed. See `v3.2/OMNIEVAL_V3_2_STAGE_REPORT.md`.
 >
+> **V3.4 addendum (2026-12-11):** multimodal retention and final-stage summary
+> are in `docs/omnieval/v3.4/`. Step2516 ChartQA 74/100 vs Base 63/100, but
+> AISHELL CER mean 1.483 vs Base 0.216 with 9/30 special-token cases; Base+
+> System Prompt identity is 2/12. Step2516 remains not deployable; V3.4 is
+> PARTIAL (OCRBench/TextVQA/MVBench/full agent matrix NOT_TESTED).
+>
 > **V3.3 addendum (2026-12-11):** the Base vs historical QLoRA V4 vs Step2516
 > paired text regression is archived under `docs/omnieval/v3.3/`. Step2516 is
 > **not a deployment candidate**: GSM8K 0.65 vs Base 0.89 and IFEval 0.685 vs

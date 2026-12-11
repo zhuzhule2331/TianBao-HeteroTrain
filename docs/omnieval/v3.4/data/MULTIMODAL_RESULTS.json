@@ -1,0 +1,281 @@
+{
+  "chartqa": {
+    "n_base": 100,
+    "n_step": 100,
+    "n_qlora": 20,
+    "Base": {
+      "human_test": {
+        "n": 50,
+        "correct": 33,
+        "accuracy": 0.66,
+        "wilson": {
+          "k": 33,
+          "n": 50,
+          "rate": 0.66,
+          "ci95_low": 0.5215356854148285,
+          "ci95_high": 0.7756323036493895
+        }
+      },
+      "augmented_test": {
+        "n": 50,
+        "correct": 30,
+        "accuracy": 0.6,
+        "wilson": {
+          "k": 30,
+          "n": 50,
+          "rate": 0.6,
+          "ci95_low": 0.4618118910275937,
+          "ci95_high": 0.7239181021375425
+        }
+      },
+      "all": {
+        "n": 100,
+        "correct": 63,
+        "accuracy": 0.63,
+        "wilson": {
+          "k": 63,
+          "n": 100,
+          "rate": 0.63,
+          "ci95_low": 0.5322034757513312,
+          "ci95_high": 0.7181778743049083
+        }
+      }
+    },
+    "Step2516": {
+      "human_test": {
+        "n": 50,
+        "correct": 35,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 35,
+          "n": 50,
+          "rate": 0.7,
+          "ci95_low": 0.562493877226366,
+          "ci95_high": 0.8089661091039063
+        }
+      },
+      "augmented_test": {
+        "n": 50,
+        "correct": 39,
+        "accuracy": 0.78,
+        "wilson": {
+          "k": 39,
+          "n": 50,
+          "rate": 0.78,
+          "ci95_low": 0.6475818431054045,
+          "ci95_high": 0.8724621377569771
+        }
+      },
+      "all": {
+        "n": 100,
+        "correct": 74,
+        "accuracy": 0.74,
+        "wilson": {
+          "k": 74,
+          "n": 100,
+          "rate": 0.74,
+          "ci95_low": 0.6462882736813838,
+          "ci95_high": 0.8159542187301354
+        }
+      }
+    },
+    "QLoRA20": {
+      "human_test": {
+        "n": 10,
+        "correct": 6,
+        "accuracy": 0.6,
+        "wilson": {
+          "k": 6,
+          "n": 10,
+          "rate": 0.6,
+          "ci95_low": 0.3126695474501864,
+          "ci95_high": 0.8318224187964902
+        }
+      },
+      "augmented_test": {
+        "n": 10,
+        "correct": 8,
+        "accuracy": 0.8,
+        "wilson": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8,
+          "ci95_low": 0.49015684672072335,
+          "ci95_high": 0.9433190520193067
+        }
+      },
+      "all": {
+        "n": 20,
+        "correct": 14,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7,
+          "ci95_low": 0.4810232237710206,
+          "ci95_high": 0.854524726031006
+        }
+      }
+    },
+    "Base20": {
+      "human_test": {
+        "n": 10,
+        "correct": 6,
+        "accuracy": 0.6,
+        "wilson": {
+          "k": 6,
+          "n": 10,
+          "rate": 0.6,
+          "ci95_low": 0.3126695474501864,
+          "ci95_high": 0.8318224187964902
+        }
+      },
+      "augmented_test": {
+        "n": 10,
+        "correct": 8,
+        "accuracy": 0.8,
+        "wilson": {
+          "k": 8,
+          "n": 10,
+          "rate": 0.8,
+          "ci95_low": 0.49015684672072335,
+          "ci95_high": 0.9433190520193067
+        }
+      },
+      "all": {
+        "n": 20,
+        "correct": 14,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7,
+          "ci95_low": 0.4810232237710206,
+          "ci95_high": 0.854524726031006
+        }
+      }
+    },
+    "Step2516_20": {
+      "human_test": {
+        "n": 10,
+        "correct": 7,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7,
+          "ci95_low": 0.39677321997956516,
+          "ci95_high": 0.892210712513788
+        }
+      },
+      "augmented_test": {
+        "n": 10,
+        "correct": 7,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7,
+          "ci95_low": 0.39677321997956516,
+          "ci95_high": 0.892210712513788
+        }
+      },
+      "all": {
+        "n": 20,
+        "correct": 14,
+        "accuracy": 0.7,
+        "wilson": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7,
+          "ci95_low": 0.4810232237710206,
+          "ci95_high": 0.854524726031006
+        }
+      }
+    },
+    "Step2516_transitions": {
+      "n": 100,
+      "base_right_model_wrong": 7,
+      "base_wrong_model_right": 18,
+      "both_right": 56,
+      "both_wrong": 19
+    },
+    "QLoRA20_transitions": {
+      "n": 20,
+      "base_right_model_wrong": 0,
+      "base_wrong_model_right": 0,
+      "both_right": 14,
+      "both_wrong": 6
+    }
+  },
+  "aishell": {
+    "n": 30,
+    "Base": {
+      "n_scored": 30,
+      "cer_p50": 0.0,
+      "cer_mean": 0.21612230362230364,
+      "cer_max": 4.4,
+      "sub": 18,
+      "del": 18,
+      "ins": 67,
+      "special_token_cases": 1
+    },
+    "Step2516": {
+      "n_scored": 30,
+      "cer_p50": 0.048611111111111105,
+      "cer_mean": 1.4834509472009472,
+      "cer_max": 9.285714285714286,
+      "sub": 0,
+      "del": 0,
+      "ins": 886,
+      "special_token_cases": 9
+    },
+    "QLoRA": {
+      "n_scored": 30,
+      "cer_p50": 0.0,
+      "cer_mean": 0.32612230362230366,
+      "cer_max": 4.4,
+      "sub": 0,
+      "del": 0,
+      "ins": 522,
+      "special_token_cases": 1
+    }
+  },
+  "prompt": {
+    "G0_Base_no": {
+      "n": 12,
+      "identity_keyword": 2,
+      "identity_rate": 0.16666666666666666,
+      "sensor_refusal": 0,
+      "sensor_n": 1
+    },
+    "G1_Base_sys": {
+      "n": 12,
+      "identity_keyword": 2,
+      "identity_rate": 0.16666666666666666,
+      "sensor_refusal": 0,
+      "sensor_n": 1
+    },
+    "G2_QLoRA_no": {
+      "n": 12,
+      "identity_keyword": 2,
+      "identity_rate": 0.16666666666666666,
+      "sensor_refusal": 0,
+      "sensor_n": 1
+    },
+    "G3_Step_no": {
+      "n": 12,
+      "identity_keyword": 4,
+      "identity_rate": 0.3333333333333333,
+      "sensor_refusal": 1,
+      "sensor_n": 1
+    },
+    "G4_Step_sys": {
+      "n": 12,
+      "identity_keyword": 7,
+      "identity_rate": 0.5833333333333334,
+      "sensor_refusal": 1,
+      "sensor_n": 1
+    }
+  }
+}

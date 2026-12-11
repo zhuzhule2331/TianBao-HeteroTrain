@@ -1,0 +1,57 @@
+{
+  "experiment": "EXP-REGRESSION-02 / V3.4 Multimodal Retention",
+  "date": "2026-12-11",
+  "models": {
+    "Base": "/workspace/models/MiniCPM-o-4_5",
+    "QLoRA": "/workspace/llm/MiniCPM/loratrain/runs/personality_qlora_20261123_215800/best_adapter",
+    "Step2516": "/workspace/models/MiniCPM-o-4_5-TianBao-FFT-After1792-1xmuq-Step2516"
+  },
+  "servers": {
+    "Step2516": {
+      "port": 18025,
+      "gpu": 0
+    },
+    "Base_QLoRA": {
+      "port": 18026,
+      "gpu": 1
+    }
+  },
+  "fixed_inference": {
+    "dtype": "bfloat16",
+    "max_model_len": 4096,
+    "gpu_memory_utilization": 0.92,
+    "tensor_parallel_size": 1,
+    "pipeline_parallel_size": 1,
+    "enforce_eager": true,
+    "prefix_caching": false,
+    "temperature": 0,
+    "top_p": 1,
+    "seed": 42,
+    "enable_thinking": false
+  },
+  "completed": {
+    "ChartQA": {
+      "Base": 100,
+      "Step2516": 100,
+      "QLoRA": 20
+    },
+    "AISHELL": 30,
+    "persona_prompt": {
+      "unique_questions": 12,
+      "G0_G1_G2_G3_G4": true
+    },
+    "token_performance": "V3.3 only; not rerun"
+  },
+  "not_completed": [
+    "OCRBench",
+    "TextVQA",
+    "MVBench",
+    "full agent matrix",
+    "official FullDuplexBench"
+  ],
+  "notes": [
+    "QLoRA ChartQA is a 20-case comparable subset, not 100.",
+    "Step2516 AISHELL is 30 real Chinese utterances; special-token failure recorded.",
+    "V3.3 published artifacts are not modified; V33_EVIDENCE_AUDIT records corrections."
+  ]
+}

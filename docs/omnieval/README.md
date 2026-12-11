@@ -4,6 +4,10 @@
 > [`v3.2/README.md`](v3.2/README.md). They do not change the V3.1 single-GPU baseline
 > or constitute an M1 pass.
 >
+> **V3.4 addendum (2026-12-11):** multimodal retention and final stage are in
+> [`v3.4/README.md`](v3.4/README.md). Visual ChartQA is retained; Step2516 audio
+> ASR is degraded; Base+System Prompt does not reproduce the persona. PARTIAL.
+>
 > **V3.3 addendum (2026-12-11):** Base/QLoRA/Step2516 regression results are in
 > [`v3.3/README.md`](v3.3/README.md). Step2516 is not a deployment candidate;
 > see the report for GSM8K/IFEval regressions and the PARTIAL scope.

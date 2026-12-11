@@ -154,6 +154,50 @@ CMMLU 0.77），但没有修复 held-out 人格/状态行为（4/24 身份命中
 V3.3 未测试：ChartQA、AISHELL、MVBench、完整 BFCL/LoCoMo/LongMemEval/tau2
 Agent 矩阵，以及 FullDuplexBench 官方评分。没有模型晋升，没有训练、Checkpoint
 修改或导出。
+### V3.4 — 多模态保持与最终阶段（2026-12-11）
+
+V3.4 补上视觉/音频检查，并增加 Base + System Prompt 对照。
+
+| 测试 | N | Base | QLoRA V4 | Step2516 |
+|---|---:|---:|---:|---:|
+| ChartQA 总 | 100/20 | 63/100 | 70%（20） | **74/100** |
+| ChartQA Human | 50/10 | 66% | 60%（10） | 70% |
+| ChartQA Augmented | 50/10 | 60% | 80%（10） | 78% |
+| AISHELL CER P50 | 30 | 0.000 | 0.000 | 0.049 |
+| AISHELL CER 均值 | 30 | 0.216 | 0.326 | **1.483** |
+| 人格身份（12 个唯一问题） | 12 | 2/12 | 2/12 | 4/12；加 Prompt **7/12** |
+| 无摄像头拒绝 | 1 | 0/1 | 0/1 | 1/1 |
+
+**视觉能力保持**：在这个 ChartQA 子集上 Step2516 反而高于 Base（74% 对 63%；
+18 条 Base 错→模型对，7 条 Base 对→模型错）。**音频能力没有保持**：Step2516
+有 9/30 条 `<|SOA|>…<|EOA|>` 特殊 Token，886 次插入错误，CER 均值 1.483，
+Base 为 0.216。这是真实的多模态回归，不是视觉退化。
+
+Base + 人格 System Prompt 只有身份 2/12、状态拒绝 0/1：**仅靠 Prompt 无法复现
+训练出的人格**。Step2516 + Prompt 身份提升到 7/12，但 GSM8K/IFEval 退化仍在。
+不晋升任何模型，Base 仍是当前回退方案。
+
+V3.4 同时记录 V3.3 证据更正：524 条是 324 核心 + 200 通用，不是 524 条独立
+held-out；“24 条人格”实际是 12 个问题重复成 24 行；Base IFEval 89/100 是 11 条
+NLTK `punkt_tab` 评分依赖错误；V3.3 公开 Manifest 暴露了完整第三方题目/私人
+人格 Prompt，V3.4 公开精简包已排除。已发布的 V3.3 提交不被静默改写。
+
+![ChartQA 保持](docs/omnieval/v3.4/reports/charts/chartqa_retention.svg)
+
+![AISHELL CER](docs/omnieval/v3.4/reports/charts/aishell_cer.svg)
+
+![G0-G4 人格 Prompt](docs/omnieval/v3.4/reports/charts/prompt_persona.svg)
+
+- [V3.4 README](docs/omnieval/v3.4/README.md)
+- [V3.3 证据审计](docs/omnieval/v3.4/reports/V33_EVIDENCE_AUDIT.md)
+- [最终阶段报告](docs/omnieval/v3.4/reports/OMNIEVAL_FINAL_STAGE_REPORT_20261211.md)
+- [训练恢复方案](docs/omnieval/v3.4/reports/TRAINING_RECOVERY_PLAN.md)
+- [SVG 空格修复](docs/omnieval/v3.4/reports/SVG_WHITESPACE_FIX.md)
+- [V3.4 公开精简包](docs/omnieval/releases/TianBao-OmniEval-v3.4-Multimodal-20261211.zip)
+
+OCRBench、TextVQA、MVBench、完整 Agent 矩阵、Step2516 Omni 全双工和
+FullDuplexBench 官方评分在本轮为 **NOT_TESTED**，不伪造 PASS。
+
 
 ## 为什么难
 
