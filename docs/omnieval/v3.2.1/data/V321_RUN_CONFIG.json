@@ -1,0 +1,31 @@
+{
+  "experiment": "EXP-DUPLEX-02 / V3.2.1",
+  "date": "2026-12-11",
+  "timezone": "Asia/Shanghai",
+  "model": "MiniCPM-o 4.5 BASE",
+  "model_root": "/workspace/models/MiniCPM-o-4_5",
+  "engine": "vLLM-Omni 0.28.0+cu129",
+  "endpoint": "ws://127.0.0.1:18030/v1/realtime?duplex=1",
+  "service_pid_at_start": 1429230,
+  "deploy_config": "/workspace/llm/MiniCPM-Omni/config/minicpmo_4_5_2gpu_3090.yaml",
+  "deploy_config_sha256": "4b72777e53be3db02ceaded94be39a66efee51c14ed219ac249019047f91c50f",
+  "gpu_topology": {
+    "0": "Stage0 Thinker",
+    "1": "Stage1 Talker + Stage2 Code2Wav + WSL2 display service"
+  },
+  "production_ports_touched": false,
+  "gpu1_display_service_stopped": false,
+  "model_weights_modified": false,
+  "training_started": false,
+  "policy_arms": {
+    "b0": "native auto_response; server_vad only for barge/modify; commit immediately after source audio",
+    "b1": "system-layer server_vad for all cases; explicit force_listen while source is active; 1200 ms release silence; no commit for inputs with zero speech events; response.create fallback after a bounded wait when no new response is observed (normal and barge/modify; always labelled client-assisted)"
+  },
+  "b1_disclosure": "B1 is a client-assisted/system-layer reliability guard. It is not a claim of improved model-native turn-taking.",
+  "source_cases": "13 paired cases selected from EXP-DUPLEX-01 manifest: D02N_001, D03_002/004/005, D04_001/003/004, D05_001/003/004, D06_silence_2s/noise_3s/background_speech",
+  "notes": [
+    "V3.2 artifacts remain frozen and are not overwritten.",
+    "No real playback device is used; playback metrics remain unavailable.",
+    "Stage2 per-request timing remains unavailable; see STAGE2_OBSERVABILITY.md."
+  ]
+}

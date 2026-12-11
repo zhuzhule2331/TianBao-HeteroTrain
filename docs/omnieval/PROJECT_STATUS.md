@@ -1,12 +1,23 @@
 # Project Status — TianBao OmniEval V3.1
 
+> **V3.2 addendum (2026-12-11):** the dual-GPU native-duplex deployment study is
+> archived under `docs/omnieval/v3.2/`. It is a separate deployment-feasibility
+> experiment; P1 single-GPU M1 has not passed. See `v3.2/OMNIEVAL_V3_2_STAGE_REPORT.md`.
+>
+> **V3.2.1 addendum (2026-12-11):** a 13-case paired reliability guard is archived
+> under `docs/omnieval/v3.2.1/`. B0 strict 0/13, B1 strict 12/13 transport (with
+> 1200 ms gate latency); B1 is **client-assisted**, not model-native. D06
+> background speech still false-triggers; D04/D05 semantic recovery is 4/6 by
+> manual review. Real playback, actual speaker stop, and Stage2 per-request time
+> remain UNAVAILABLE. M1 remains NOT_STARTED.
+
 - Version: `TianBao-OmniEval-v3.1-P1-Base-20261208`
 - Updated: 2026-12-08
 - Model under test: MiniCPM-o 4.5 BASE, BF16
 - Execution: one physical RTX 3090 (GPU1), standard vLLM, loopback test port only
 - Training: **CLOSED**. No new training, continuation, retraining, or export.
 - Production services 8025/8030: untouched.
-- Dual-GPU / PP=2 / Omni stage deployment: **not authorized**.
+- Dual-GPU / PP=2 / Omni stage deployment: **V3.2/V3.2.1 dual-GPU study separately authorized and archived; not M1 acceptance; PP=2 not tested.**
 
 ## Phase status
 

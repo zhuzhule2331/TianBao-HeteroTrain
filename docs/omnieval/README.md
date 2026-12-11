@@ -1,5 +1,15 @@
 # TianBao OmniEval V3.1 — P1 BASE Single-GPU Baseline
 
+> **V3.2 addendum:** native full-duplex / dual-GPU results are in
+> [`v3.2/README.md`](v3.2/README.md). They do not change the V3.1 single-GPU baseline
+> or constitute an M1 pass.
+>
+> **V3.2.1 addendum (2026-12-11):** paired B0/B1 reliability guard, audit
+> corrections, and failure evidence are in
+> [`v3.2.1/README.md`](v3.2.1/README.md). B1 is a client-assisted VAD/turn gate,
+> not a model-native improvement; real playback and Stage2 per-request timing
+> remain unavailable.
+
 **Archive:** `TianBao-OmniEval-v3.1-P1-Base-20261208`  
 **Run ID:** `20261207_130000_P1_FORMAL_BASE_gpu1_ctx4096`  
 **Date:** 2026-12-08  

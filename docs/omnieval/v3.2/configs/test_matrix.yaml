@@ -1,0 +1,174 @@
+# OmniEval V3 frozen test matrix (P0 draft; freeze after P1 smoke).
+# This file records executable intent, not measured results.
+protocol: omnieval-v3
+frozen_at: "2026-12-06"
+status: PROVISIONAL_PENDING_P1_SMOKE
+seed: 42
+manifest_version: v20261206_p0_v3
+source_manifest_version: v20261205_p0b
+
+execution:
+  train_allowed: false
+  dual_gpu_allowed: false
+  production_promotion_allowed: false
+  production_ports_allowed: [8025, 8030]
+  test_ports: [18025, 18030]
+  first_gpu: 1
+  initial_context: 4096
+  context_probe: [2048, 4096, 8192, 16384, 24576, 32768, 40960]
+  gpu_memory_utilization: 0.92
+  dtype: bfloat16
+  tp: 1
+  pp: 1
+  warmup_per_cell: 5
+  pilot_per_cell: 10
+  formal_per_cell: 30
+  tail_latency_min: 100
+  request_timeout_s: 300
+  short_request_timeout_s: 60
+  reserve_disk_gib: 100
+  max_new_download_gib: 5
+  continue_on_case_failure: true
+  abort_on_resource_guard: true
+  preserve_raw_outputs: true
+
+p1_sequence:
+  - id: P1.0
+    name: preflight_smoke
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "port 18025 free, GPU1 free check, start BASE BF16 ctx=4096, /v1/models, 5 streaming requests, template/tokenizer check"
+    blocker: null
+  - id: P1.1
+    name: token_matrix
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "fixed-length synthetic matrix; legal cells only; SKIPPED_CAPACITY retained"
+  - id: P1.2
+    name: text_quality
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "frozen text_quality selection; official or frozen scoring"
+  - id: P1.3
+    name: real_context
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "0/128/256/512/1K/2K/4K history; LongBench executable subset"
+  - id: P1.4
+    name: image_real
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "ChartQA/TextVQA/DocVQA/OCRBench/OCRBench_v2 real images"
+  - id: P1.5
+    name: video_real
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "AVQA/Egocentric/MVBench/StreamingBench/Video-MME/official assets; native video decode smoke first"
+  - id: P1.6
+    name: audio_input
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "AISHELL/FLEURS/VoiceBench real subset/ESC50/MMAU; ASR/CER and semantics"
+  - id: P1.7
+    name: audio_output_and_duplex
+    status: RUNTIME_SMOKE_OK_FORMAL_NOT_RUN
+    content: "native audio output and /v1/duplex on vLLM-Omni GPU0+GPU1; 10/10 greeting duplex pilot OK; 6/10 RTF_gen >1.0 and 2/10 TTFA_turn >1200 ms; formal 30-repeat, playback and barge-in metrics not run"
+    blocker: "formal metrics require actual playback timestamps and barge-in script; no production promotion"
+  - id: P1.8
+    name: agent
+    status: PARTIAL
+    content: "BFCL AST path can run against standard vLLM; TianBao tool/StateStore bridge is not integrated"
+    blocker: "no production tool parser/bridge; tau2 runtime and isolated DB need separate fixture"
+  - id: P1.9
+    name: stability
+    status: READY_TO_RUN_ON_GPU1_PENDING_USER_GO
+    content: "1h soak on the modes actually available; record OOM/leak/guard exits"
+
+p1_budgets:
+  text_performance: 500
+  text_quality:
+    LongBench: 500
+    LongBench_v2: 100
+    IFEval: 541
+    FollowBench: 200
+    GSM8K: 500
+    CEval: 500
+    CMMLU: 500
+  real_context:
+    sharegpt_histories: 100
+    per_history_bucket: 20
+    longbench_executable_ctx4096: 300
+  image:
+    ChartQA: 2500
+    TextVQA: 500
+    DocVQA: 500
+    InfographicVQA: 500
+    OCRBench: 1000
+    OCRBench_v2: 500
+  video:
+    AVQA: 100
+    Egocentric_sample: 19
+    MVBench: 200
+    StreamingBench: 300
+    Video-MME: 90
+    MiniCPM_official_assets: 7
+  audio:
+    AISHELL1_test: 500
+    FLEURS_zh: 100
+    FLEURS_en: 100
+    VoiceBench/sd-qa: 200
+    VoiceBench/wildvoice: 200
+    ESC50: 100
+    MMAU_test_mini: 200
+  duplex:
+    FullDuplexBench: 100
+  agent:
+    BFCL: 300
+    tau2-bench: 50
+    LoCoMo: 200
+    LongMemEval: 200
+    TianBao-Persona-Heldout: 12
+  tianbao_bench:
+    target_total: 1500
+    available_local: 66
+    gap: 1434
+    note: "Only 12 persona held-out + 54 mock preview exist; no fabricated cases."
+
+p1_token_matrix:
+  input_lengths: [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192]
+  output_lengths: [16, 32, 64, 128, 256, 512, 1024]
+  template_safety_tokens: 64
+  context_variants: [4096, 8192, 16384, 24576, 32768, 40960]
+  rule: "input + output + template_safety <= context; otherwise SKIPPED_CAPACITY, never silently dropped"
+  capacity_only_contexts: [32768, 40960]
+  note: "32K/40K are capacity probes, not default P1 acceptance. Historical single-GPU 16K/24K synthetic passed; 32K/40K hit the memory gate."
+
+concurrency:
+  formal_primary: 1
+  exploration: [2, 4, 8, 16, 32]
+  fixed_length_and_arrival_rate_separate: true
+  cache_modes: [cold, warm_prefix]
+  note: "Concurrency 1 is the companion-product core; throughput-only wins do not decide the candidate."
+
+evaluators:
+  ChartQA: official_relaxed_accuracy
+  TextVQA: official_accuracy
+  DocVQA: official_ANLS
+  InfographicVQA: official_ANLS
+  OCRBench: official_script
+  OCRBench_v2: official_script
+  CEval: official_accuracy
+  CMMLU: official_accuracy
+  GSM8K: exact_answer_after_frozen_extraction
+  IFEval: official_instruction_following
+  FollowBench: PARTIAL_NO_OFFICIAL_JUDGE
+  AISHELL1: CER
+  FLEURS: CER/WER
+  VoiceBench: dataset_subset_metric
+  ESC50: classification_accuracy
+  MMAU: official_accuracy
+  AVQA: official_accuracy
+  MVBench: official_accuracy
+  StreamingBench: official_accuracy
+  Video-MME: official_accuracy
+  FullDuplexBench: official_session_evaluator
+  BFCL: official_AST/executable
+  tau2-bench: state_assertion
+  LoCoMo: token_f1/llm_judge
+  LongMemEval: llm_judge
+  TianBao-Bench: frozen_state_and_human_review
+
+acceptance_gate: configs/acceptance.yaml

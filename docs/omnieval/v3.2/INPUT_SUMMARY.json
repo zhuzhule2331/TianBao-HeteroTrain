@@ -1,0 +1,31 @@
+{
+  "n_cases": 90,
+  "by_scenario": {
+    "D01_fixed_greeting": 30,
+    "D02_varied_real_speech": 30,
+    "D03_pause_hesitation": 5,
+    "D04_barge_in": 5,
+    "D05_modify_intent": 5,
+    "D06_false_trigger": 5,
+    "D02N_natural_qa": 10
+  },
+  "by_authenticity": {
+    "synthetic_tts": 30,
+    "real_human": 25,
+    "real_or_unknown": 15,
+    "constructed_real_human_with_inserted_silence": 5,
+    "real_human_or_unknown": 5,
+    "mixed_real_or_unknown + synthetic_tts": 5,
+    "synthetic_silence": 3,
+    "synthetic_noise": 1,
+    "constructed_real_human_background": 1
+  },
+  "full_duplex_bench": "UNAVAILABLE_LOCAL_DATA (code present, audio/annotations not downloaded)",
+  "notes": [
+    "D01 uses synthetic TTS greeting, labelled.",
+    "D02 uses 25 AISHELL real_human + 5 VoiceBench real_or_unknown; D02N uses 10 VoiceBench natural questions.",
+    "D03 uses constructed real AISHELL with inserted silence.",
+    "D04 second segment is real AISHELL; D05 second segment is synthetic TTS, labelled.",
+    "D06 uses generated silence/noise and attenuated real background speech."
+  ]
+}

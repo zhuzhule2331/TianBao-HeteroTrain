@@ -1,5 +1,7 @@
 # TianBao-HeteroTrain — 消费级双卡上的异构全参数大模型训练
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 **研究型发布，不是可直接部署的生产训练器。仓库只包含 CPU 可审计工具；不包含权重、语料、Checkpoint 或 GPU 运行环境。**
 
 本项目记录一套在单节点双 RTX 3090 24 GiB、WSL2、无可用 GPU P2P 条件下运行的实验性 AI Infra 训练系统。训练对象是 MiniCPM-o 4.5 的**语言骨干**，精确参数量 **8,189,195,264**；正式实验性语料 SFT 提交到 **Step 2516**。这不是完整多模态模型训练，也不是生产模型晋升。
@@ -19,6 +21,86 @@
 | 短文本 DP1→DP2 | 216.853948 → 113.247167 s；1.914873× | 189 题；189/189 答案一致 |
 
 完整事实表见 [`benchmarks/claims.json`](benchmarks/claims.json)，聚合数值见 [`benchmarks/verified_metrics.json`](benchmarks/verified_metrics.json)。引用任何数字前先读 [`docs/limitations.md`](docs/limitations.md)。
+
+## TianBao OmniEval V3.2 — 原生全双工与双卡部署（2026-12-11）
+
+这是独立的**双卡部署可行性研究**，不是 M1 单卡验收。它在已有的 2 × RTX 3090
+vLLM-Omni 服务上运行 MiniCPM-o 4.5 BASE（`127.0.0.1:18030`；Stage0 Thinker 在
+GPU0，Stage1 Talker 与 Stage2 Code2Wav 在 GPU1；GPU1 同时承载显示器服务，未停止）。
+
+| 场景 | N | 功能响应 | TTFA_turn P50/P95 | RTF_gen P50/P95 |
+|---|---:|---:|---|---|
+| D01 固定问候 | 30 | 30/30 | 685.7 / 741.1 ms | 0.854 / 0.865 |
+| D02 变长真实语音 | 30 | 30/30 | -300.3 / 1241.5 ms | 0.975 / 1.493 |
+| D02N 自然问答 | 10 | 10/10 | -3089.1 / -1802.9 ms | 0.841 / 1.210 |
+| D03 停顿/犹豫 | 5 | 1/5 | — | — |
+| D04 真实插话 | 5 | 0/5 严格 | — | — |
+| D05 修改意图 | 5 | 0/5 严格 | — | — |
+| D06 误触发 | 5 | 5/5 假触发 | — | — |
+
+“功能响应”只表示产生了可解码音频，不代表回答正确或轮次行为合格。
+
+关键失败：
+
+- **提前响应普遍**：42 个负 `TTFA_turn` 样本；D02N 常在用户说完前数秒开始回答。
+- **停顿处理失败**：D03 4/5 在插入停顿期间或用户说完前说话。
+- **能取消、不能恢复**：D04/D05 4/5 取消了旧回复但没有新回复，1/5 无响应。
+- **误触发**：D06 静音/噪声/背景语音 5/5 都产生了语音。
+- WSL2 无真实 PCM 播放设备，`TTAP`、真实 underrun、`InterruptionLatency` 不可用；
+  播放缓冲结果为 **SIMULATED**。
+- Stage2 Code2Wav 解码时间在每请求事件中不可用。
+- B0→B1 客户端输入分块 200→100 ms 未带来收益：TTFA_turn P50 变差 8.5%，
+  RTF_gen 仅改善 0.4%；保留 B0。
+
+![双卡原生全双工部署](docs/omnieval/v3.2/reports/charts/duplex_architecture.svg)
+
+![TTFA_turn 分布](docs/omnieval/v3.2/reports/charts/ttfa_distribution.svg)
+
+![RTF_gen 分布](docs/omnieval/v3.2/reports/charts/rtf_distribution.svg)
+
+- [V3.2 README](docs/omnieval/v3.2/README.md)
+- [V3.2 阶段报告](docs/omnieval/v3.2/OMNIEVAL_V3_2_STAGE_REPORT.md)
+- [V3.2 全双工正式报告](docs/omnieval/v3.2/DUPLEX_FORMAL_REPORT.md)
+- [V3.2 公开精简包](docs/omnieval/releases/TianBao-OmniEval-v3.2-Duplex-20261211.zip)
+
+### V3.2.1 — 全双工可靠性增量（2026-12-11）
+
+在同一 BASE 服务上增加 13 个配对案例。**B0** 是原生 auto-response 策略；
+**B1** 是系统层 server-VAD / `force_listen` 轮次门控，加 1200 ms 释放静音、
+无语音不提交、以及明确标记的客户端 `response.create` 探针。**B1 是客户端
+辅助的系统层增强，不是模型原生能力提升。** 本小节的 B0/B1 是 V3.2.1 策略标签，不是 V3.2 的客户端分块 B0/B1（200/100 ms）。
+
+| 场景 | N | B0 严格 | B1 严格 | B1 说明 |
+|---|---:|---:|---:|---|
+| D02N 自然问答 | 1 | 0/1 | 1/1 | 源音频结束后 4.49 s 才首音频；B0 为提前响应 |
+| D03 停顿 | 3 | 0/3 | 3/3 | 源音频结束后 P50 2.60 s |
+| D04 插话 | 3 | 0/3 | 3/3 传输恢复 | 语义 2/3；取消代理 421–635 ms |
+| D05 修改意图 | 3 | 0/3 | 3/3 传输恢复 | 语义 2/3；取消代理 420–434 ms |
+| D06 误触发 | 3 | 0/3 | 2/3 门控 | 背景语音仍会误触发 |
+| **配对合计** | **13** | **0/13** | **12/13** | B1 有功能响应 11/13 |
+
+门控不是免费的：1200 ms 释放静音计入 B1 延迟，而且改变了 listen/speak 控制
+输入。D04/D05 的 6/6 都有新恢复音频，但人工复核只有 4/6 语义合理，另外两条
+是乱码。静音和高斯噪声被门控；背景语音没有解决。
+
+![可靠性对照](docs/omnieval/v3.2.1/reports/charts/reliability_comparison.svg)
+
+![提前响应门控](docs/omnieval/v3.2.1/reports/charts/early_response_gate.svg)
+
+![插话恢复时间线](docs/omnieval/v3.2.1/reports/charts/interruption_recovery_timeline.svg)
+
+![D06 误触发门控](docs/omnieval/v3.2.1/reports/charts/false_trigger_gate.svg)
+
+- [V3.2.1 可靠性报告](docs/omnieval/v3.2.1/reports/RELIABILITY_REPORT.md)
+- [V3.2 审计更正](docs/omnieval/v3.2.1/reports/AUDIT_CORRECTIONS_V32.md)
+- [V3.2.1 README](docs/omnieval/v3.2.1/README.md)
+- [V3.2.1 公开精简包](docs/omnieval/releases/TianBao-OmniEval-v3.2.1-Duplex-20261211.zip)
+
+阅读 V3.2 时必须注意：**42** 个负 `TTFA_turn` 是全部 90 条记录的总数；
+**65 条 pooled normal** 中是 **22** 条。D04/D05 的负值是第一个回答被第二段
+话打断，不是正常提前回答。FullDuplexBench 本地实际有 **890** 段数据，只是
+没有跑官方评分。冻结的 V3.2 精简包实际 **48 个普通文件**，完整 tar 实际
+**527 个普通文件**，不是 47/526。
 
 ## 为什么难
 

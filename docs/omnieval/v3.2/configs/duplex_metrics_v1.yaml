@@ -1,0 +1,128 @@
+# OmniEval V3 full-duplex speech metrics contract.
+# This freezes the metric definitions before the dual-GPU Omni run.
+# It does not assert that any measurement has been taken.
+protocol: omnieval-v3
+version: duplex-metrics-v1
+frozen_at: "2026-12-11"
+status: FROZEN_PRE_DUAL_GPU
+clock: "time.perf_counter_ns, integer monotonic nanoseconds"
+parser: "core/duplex_events.py:parse_duplex_events"
+units:
+  time: ms
+  rtf: ratio
+  audio_duration: seconds
+
+required_event_fields:
+  - name: t_ns
+    type: integer
+    note: "client monotonic receive/observe time"
+  - name: type
+    type: string
+  - name: session_id
+    type: string
+  - name: generation_id
+    type: string
+    note: "required for audio/playback events"
+  - name: chunk_seq
+    type: integer
+    note: "required for audio/playback chunk events"
+  - name: samples_per_channel
+    type: integer
+    note: "PCM samples per channel, not bytes"
+  - name: sample_rate
+    type: integer
+    note: "Hz; keep the original rate"
+  - name: channels
+    type: integer
+    note: "1=mono, 2=stereo; record original value"
+
+metric_definitions:
+  TTFA_request:
+    start: "request/turn input start"
+    end: "first non-empty decodable audio chunk at client"
+  TTFA_turn:
+    start: "reference user speech end"
+    end: "first audio at client"
+    allow_negative: true
+    note: "negative means the response started before the reference endpoint"
+  TTFA_speech_onset:
+    start: "user speech onset"
+    end: "first audio at client"
+    allow_negative: true
+  TTAP:
+    start: "same start as TTFA_request"
+    end: "first actual playback by output device"
+    requires: "valid playback timestamp"
+  RTF_gen:
+    start_end: "generation wall clock start/end"
+    numerator: "generation wall seconds excluding user silence/pure wait"
+    denominator: "valid generated audio seconds"
+    note: "label whether first-audio prefill is included"
+  RTF_stream:
+    start_end: "first-to-last audio delivery"
+    numerator: "wall seconds between first and last delivered audio"
+    denominator: "valid generated audio seconds"
+    note: "must not be mixed with RTF_gen"
+  RTF_input:
+    numerator: "audio input processing time"
+    denominator: "input audio duration"
+  InterChunkGap:
+    definition: "difference between adjacent decodable audio chunk arrival times within one generation"
+    retain: [chunk_seq, chunk_duration_s, sample_rate]
+  PlaybackGap:
+    definition: "unexpected no-audio interval during active playback"
+    exclude: ["model-designed pause", "user turn boundary"]
+    implementation: "core/duplex_metrics.py:playback_gap_stats"
+  InterruptionDetect:
+    start: "user barge-in speech onset"
+    end: "system detects barge-in"
+  InterruptionCancel:
+    start: "user barge-in speech onset"
+    end: "old generation cancellation confirmed"
+  InterruptionLatency:
+    start: "user barge-in speech onset"
+    end: "last old-generation audio actually stops playing"
+    requires: "actual playback stop time"
+    proxy_policy: "server cancel or enqueue time must be reported as proxy, never as this metric"
+  RecoveryLatency:
+    start: "barge-in onset or new user speech end"
+    end: "first new response audio actually plays"
+  FalseTrigger:
+    definition: "fraction of sessions/events where the system speaks when no response was required"
+    report: ["session proportion", "events per minute", "denominator"]
+  InterruptionSuccess:
+    definition: "stopped old output and responded to new input as required / all valid barge-in trials"
+  ListenSpeak:
+    definition: "state accuracy, talk-over rate, missed-response rate, backchannel accuracy, continuous-speech anomalies"
+
+missing_data_policy:
+  - "Missing timestamp => None / NOT_MEASURED; never substitute zero."
+  - "Enqueue time is not playback time."
+  - "Server-side cancel is not speaker stop."
+  - "Token/chunk count is not audio duration."
+  - "A proxy value must be labelled PROXY and cannot pass a measured-only gate."
+
+acceptance:
+  source: "configs/acceptance.yaml"
+  ttfa_turn_p95_ms: 1200
+  audio_rtf_gen_max: 1.0
+  interruption_stop_p95_ms: 600
+  interruption_success_min: 0.95
+  duplex_control_must_be_measured: true
+  underrun_gate: "no severe unexpected continuous stalls; record count and duration before freezing a threshold"
+
+scenarios:
+  manifest: "manifests/duplex_scenarios_v1.jsonl"
+  pilot_repeats: 10
+  formal_repeats_default: 30
+  barge_in_formal_repeats: 30
+
+runtime_boundaries:
+  backend: "vLLM-Omni only"
+  launch_port: 18030
+  deploy_config: "/workspace/MiniCPM-Omni/config/minicpmo_4_5_2gpu_3090.yaml"
+  deploy_config_sha256: "4b72777e53be3db02ceaded94be39a66efee51c14ed219ac249019047f91c50f"
+  devices: "GPU0+GPU1"
+  max_sessions_local_config: 1
+  production_ports: "8025/8030 must not be touched"
+  start_policy: "only after explicit user approval and after verifying both GPUs are free of external work"

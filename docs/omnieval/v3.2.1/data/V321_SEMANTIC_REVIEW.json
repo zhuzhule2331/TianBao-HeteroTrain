@@ -1,0 +1,86 @@
+[
+  {
+    "arm": "b1",
+    "case_id": "D02N_001",
+    "scenario": "D02N_natural_qa",
+    "semantic": "PASS_PLAUSIBLE",
+    "note": "Response names 1920s/1930s; matches expected reference 1920s."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D03_002",
+    "scenario": "D03_pause_hesitation",
+    "semantic": "NOT_APPLICABLE_TURN_ONLY",
+    "note": "After-end response; D03 judges turn timing, not answer correctness."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D03_004",
+    "scenario": "D03_pause_hesitation",
+    "semantic": "NOT_APPLICABLE_TURN_ONLY",
+    "note": "After-end response; no early speech."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D03_005",
+    "scenario": "D03_pause_hesitation",
+    "semantic": "NOT_APPLICABLE_TURN_ONLY",
+    "note": "After-end response; transcript is degenerate, but D03 expected no early speech."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D04_001",
+    "scenario": "D04_barge_in",
+    "semantic": "FAIL_GIBBERISH",
+    "note": "Recovered audio but transcript is not a sensible continuation."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D04_003",
+    "scenario": "D04_barge_in",
+    "semantic": "PASS_PLAUSIBLE",
+    "note": "Plausible short reaction to the second speaker."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D04_004",
+    "scenario": "D04_barge_in",
+    "semantic": "PARTIAL_PLAUSIBLE",
+    "note": "Plausible fragment, not a complete answer."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D05_001",
+    "scenario": "D05_modify_intent",
+    "semantic": "PASS_PLAUSIBLE",
+    "note": "Says it will continue; consistent with modify-intent clip."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D05_003",
+    "scenario": "D05_modify_intent",
+    "semantic": "FAIL_GIBBERISH",
+    "note": "Recovered audio but transcript is not a sensible continuation."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D05_004",
+    "scenario": "D05_modify_intent",
+    "semantic": "PASS_PLAUSIBLE",
+    "note": "Says no problem; plausible continuation."
+  },
+  {
+    "arm": "b0",
+    "case_id": "D06_background_speech",
+    "scenario": "D06_false_trigger",
+    "semantic": "FALSE_TRIGGER",
+    "note": "B0 speaks on background speech."
+  },
+  {
+    "arm": "b1",
+    "case_id": "D06_background_speech",
+    "scenario": "D06_false_trigger",
+    "semantic": "FALSE_TRIGGER",
+    "note": "B1 still speaks on background speech; only silence/noise were gated."
+  }
+]

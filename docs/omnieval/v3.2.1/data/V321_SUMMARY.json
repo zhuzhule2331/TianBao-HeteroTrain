@@ -1,0 +1,119 @@
+{
+  "n": 26,
+  "by_arm": {
+    "b0": {
+      "n": 13,
+      "strict": 0,
+      "functional": 13,
+      "by_scenario": {
+        "D02N_natural_qa": {
+          "n": 1,
+          "strict": 0,
+          "functional": 1,
+          "precommit_speak": 1,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -3069.533,
+          "ttfa_after_source_p95_ms": -3069.533
+        },
+        "D03_pause_hesitation": {
+          "n": 3,
+          "strict": 0,
+          "functional": 3,
+          "precommit_speak": 3,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -480.654,
+          "ttfa_after_source_p95_ms": -465.719
+        },
+        "D04_barge_in": {
+          "n": 3,
+          "strict": 0,
+          "functional": 3,
+          "precommit_speak": 3,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -4389.292,
+          "ttfa_after_source_p95_ms": -3952.931
+        },
+        "D05_modify_intent": {
+          "n": 3,
+          "strict": 0,
+          "functional": 3,
+          "precommit_speak": 3,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -4498.019,
+          "ttfa_after_source_p95_ms": -4100.968
+        },
+        "D06_false_trigger": {
+          "n": 3,
+          "strict": 0,
+          "functional": 3,
+          "precommit_speak": 1,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": 129.397,
+          "ttfa_after_source_p95_ms": 1141.817
+        }
+      }
+    },
+    "b1": {
+      "n": 13,
+      "strict": 12,
+      "functional": 11,
+      "by_scenario": {
+        "D02N_natural_qa": {
+          "n": 1,
+          "strict": 1,
+          "functional": 1,
+          "precommit_speak": 0,
+          "gated_no_speech": 0,
+          "fallback": 1,
+          "ttfa_after_source_p50_ms": 4492.735,
+          "ttfa_after_source_p95_ms": 4492.735
+        },
+        "D03_pause_hesitation": {
+          "n": 3,
+          "strict": 3,
+          "functional": 3,
+          "precommit_speak": 0,
+          "gated_no_speech": 0,
+          "fallback": 3,
+          "ttfa_after_source_p50_ms": 2598.041,
+          "ttfa_after_source_p95_ms": 2787.019
+        },
+        "D04_barge_in": {
+          "n": 3,
+          "strict": 3,
+          "functional": 3,
+          "precommit_speak": 3,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -4421.037,
+          "ttfa_after_source_p95_ms": -4005.84
+        },
+        "D05_modify_intent": {
+          "n": 3,
+          "strict": 3,
+          "functional": 3,
+          "precommit_speak": 3,
+          "gated_no_speech": 0,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": -4484.314,
+          "ttfa_after_source_p95_ms": -4108.71
+        },
+        "D06_false_trigger": {
+          "n": 3,
+          "strict": 2,
+          "functional": 1,
+          "precommit_speak": 0,
+          "gated_no_speech": 2,
+          "fallback": 0,
+          "ttfa_after_source_p50_ms": 2567.944,
+          "ttfa_after_source_p95_ms": 2567.944
+        }
+      }
+    }
+  }
+}

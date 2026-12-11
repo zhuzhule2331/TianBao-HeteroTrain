@@ -1,0 +1,4 @@
+{"arm": "b1", "case_id": "D04_001", "scenario": "D04_barge_in", "semantic": "FAIL_GIBBERISH", "note": "Recovered audio but transcript is not a sensible continuation."}
+{"arm": "b1", "case_id": "D05_003", "scenario": "D05_modify_intent", "semantic": "FAIL_GIBBERISH", "note": "Recovered audio but transcript is not a sensible continuation."}
+{"arm": "b0", "case_id": "D06_background_speech", "scenario": "D06_false_trigger", "semantic": "FALSE_TRIGGER", "note": "B0 speaks on background speech."}
+{"arm": "b1", "case_id": "D06_background_speech", "scenario": "D06_false_trigger", "semantic": "FALSE_TRIGGER", "note": "B1 still speaks on background speech; only silence/noise were gated."}

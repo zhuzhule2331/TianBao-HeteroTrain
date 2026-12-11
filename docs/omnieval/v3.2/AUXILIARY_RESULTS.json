@@ -1,0 +1,57 @@
+{
+  "multi_turn": {
+    "status": "OK",
+    "n_turns": 3,
+    "turns": [
+      {
+        "turn": 1,
+        "input_duration_s": 2.48,
+        "status": "OK",
+        "commit_rel_ms": 2496.396,
+        "first_audio_after_commit_ms": 696.821,
+        "response_ids": [
+          "resp-exp01-multiturn-0-149ad780"
+        ]
+      },
+      {
+        "turn": 2,
+        "input_duration_s": 6.165,
+        "status": "OK",
+        "commit_rel_ms": 6202.194,
+        "first_audio_after_commit_ms": 2269.063,
+        "response_ids": [
+          "resp-exp01-multiturn-0-017ff6c6"
+        ]
+      },
+      {
+        "turn": 3,
+        "input_duration_s": 1.859,
+        "status": "OK",
+        "commit_rel_ms": 1872.805,
+        "first_audio_after_commit_ms": 2439.859,
+        "response_ids": [
+          "resp-exp01-multiturn-0-43af3f96"
+        ]
+      }
+    ],
+    "errors": [],
+    "note": "one session, three turns; no real playback device"
+  },
+  "concurrency": {
+    "max_sessions_config": 1,
+    "sessions": {
+      "concurrency-1": {
+        "status": "OPEN",
+        "elapsed_ms": 2219.343
+      },
+      "concurrency-2": {
+        "status": "REJECTED_OR_ERROR",
+        "elapsed_ms": 2202.739,
+        "error": "ConnectionError: Realtime WebSocket closed before the requested event arrived"
+      }
+    }
+  },
+  "notes": [
+    "max_sessions=1; the second simultaneous session did not open (client observed close/timeout). Capacity rejection is the configured expectation, not a separately captured server error code."
+  ]
+}

@@ -27,3 +27,6 @@ data_local/
 *.zip:Zone.Identifier
 *:Zone.Identifier
 .DS_Store
+
+# synthetic teaching fixture referenced by cpu-ci; not a real rank log
+!examples/interleaved_events.log

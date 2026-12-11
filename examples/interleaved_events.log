@@ -1,0 +1,2 @@
+{"event": "train_step", "rank": 0, "step": 1, "loss": 1.2500, "fixture": "synthetic_teaching_only"}{"event": "train_step", "rank": 1, "step": 1, "loss": 1.3125, "fixture": "synthetic_teaching_only"}
+{"event": "validation", "rank": 0, "step": 1, "loss": 1.2000, "fixture": "synthetic_teaching_only"}

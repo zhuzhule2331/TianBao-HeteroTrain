@@ -1,0 +1,13 @@
+arm,case_id,scenario,seg2_start_ms,old_cancel_ms,cancel_after_seg2_ms,old_audio_s,old_status,new_created_ms,new_audio_ms,new_after_final_commit_ms,new_audio_s,new_status
+b0,D04_001,D04_barge_in,6217.737,6634.26,416.523,0.76,cancelled,,,,,
+b0,D04_003,D04_barge_in,4794.463,5223.904,429.441,0.84,cancelled,,,,,
+b0,D04_004,D04_barge_in,5222.056,5856.336,634.28,0.84,cancelled,,,,,
+b0,D05_001,D05_modify_intent,6213.876,6641.624,427.748,0.76,cancelled,,,,,
+b0,D05_003,D05_modify_intent,4793.195,5224.952,431.757,0.84,cancelled,,,,,
+b0,D05_004,D05_modify_intent,5225.326,5652.724,427.398,0.84,cancelled,,,,,
+b1,D04_001,D04_barge_in,6211.598,6632.775,421.177,0.84,cancelled,10589.904,10594.875,1297.604,6.84,completed
+b1,D04_003,D04_barge_in,4793.591,5225.228,431.637,0.76,cancelled,9719.728,9723.365,1383.418,4.56,completed
+b1,D04_004,D04_barge_in,5222.474,5857.948,635.474,0.84,cancelled,10334.211,10338.514,1506.34,2.36,completed
+b1,D05_001,D05_modify_intent,6215.321,6649.754,434.433,0.84,cancelled,11123.481,11126.43,1232.822,2.44,completed
+b1,D05_003,D05_modify_intent,4793.882,5224.497,430.615,0.76,cancelled,9833.47,9838.134,1372.456,6.04,completed
+b1,D05_004,D05_modify_intent,5222.545,5642.488,419.943,0.84,cancelled,10289.779,10295.193,1406.066,1.92,completed

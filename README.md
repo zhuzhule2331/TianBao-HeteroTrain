@@ -1,5 +1,7 @@
 # TianBao-HeteroTrain — Heterogeneous Full-Parameter LLM Training on Commodity GPUs
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 **Research release, not a portable production trainer. CPU-only inspection tools; no weights, corpora, checkpoints, or GPU runtime are included.**
 
 This repository documents an experimental AI Infra training system built for one node with two RTX 3090 24 GiB GPUs in WSL2. It trained the **language backbone** of MiniCPM-o 4.5 — exactly **8,189,195,264 parameters** — to an experimentally committed Step 2516. It is not a full multimodal training result and not a production promotion.
@@ -65,15 +67,103 @@ The first completed baseline is **BASE** on one RTX 3090 24 GiB through the stan
 
 The public artifacts use `/workspace` as a placeholder root and contain no weights, datasets, private corpora, server hostnames, or credentials.
 
+## TianBao OmniEval V3.2 — Native Full-Duplex & Dual-GPU (2026-12-11)
+
+This is a **separate deployment-feasibility study**, not M1 single-GPU acceptance.
+It runs the MiniCPM-o 4.5 BASE model on the existing 2 × RTX 3090 vLLM-Omni
+service (`127.0.0.1:18030`, module-stage split: Thinker on GPU0, Talker and
+Code2Wav on GPU1; GPU1 also hosts the display service and was not stopped).
+
+| Scenario | N | Functional response | TTFA_turn P50/P95 | RTF_gen P50/P95 |
+|---|---:|---:|---|---|
+| D01 fixed greeting | 30 | 30/30 | 685.7 / 741.1 ms | 0.854 / 0.865 |
+| D02 varied real speech | 30 | 30/30 | -300.3 / 1241.5 ms | 0.975 / 1.493 |
+| D02N natural QA | 10 | 10/10 | -3089.1 / -1802.9 ms | 0.841 / 1.210 |
+| D03 pause/hesitation | 5 | 1/5 | — | — |
+| D04 real barge-in | 5 | 0/5 strict | — | — |
+| D05 modify intent | 5 | 0/5 strict | — | — |
+| D06 false trigger | 5 | 5/5 false | — | — |
+
+“Functional response” means a decodable audio response was produced; it does
+not mean answer correctness or good turn-taking.
+
+Key measured failures:
+
+- **Early/interruptive response is common**: 42 negative `TTFA_turn` samples;
+  D02N responses often start several seconds before the input ends.
+- **Pause handling fails**: D03 4/5 sessions spoke during/after the inserted
+  pause before the user finished.
+- **Barge-in cancellation works, recovery does not**: D04/D05 4/5 sessions
+  cancelled the old response but produced no new reply; one had no response.
+- **False triggers**: all D06 silence/noise/background sessions produced speech.
+- **No real playback device** in WSL2, so TTAP, real underrun, and
+  `InterruptionLatency` are unavailable; playback-buffer results are SIMULATED.
+- **Stage2 Code2Wav decode time is unavailable** in per-request events.
+- B0→B1 client input chunk (200→100 ms) did not help: TTFA_turn P50 worsened
+  +8.5% while RTF_gen improved only -0.4%; keep B0.
+
+![Dual RTX 3090 native-duplex deployment](docs/omnieval/v3.2/reports/charts/duplex_architecture.svg)
+
+![TTFA_turn distribution](docs/omnieval/v3.2/reports/charts/ttfa_distribution.svg)
+
+![RTF_gen distribution](docs/omnieval/v3.2/reports/charts/rtf_distribution.svg)
+
+- [V3.2 README](docs/omnieval/v3.2/README.md)
+- [V3.2 stage report](docs/omnieval/v3.2/OMNIEVAL_V3_2_STAGE_REPORT.md)
+- [V3.2 duplex formal report](docs/omnieval/v3.2/DUPLEX_FORMAL_REPORT.md)
+- [V3.2 public slim zip](docs/omnieval/releases/TianBao-OmniEval-v3.2-Duplex-20261211.zip)
+
+### V3.2.1 — reliability increment (2026-12-11)
+
+A second, independent 13-case paired subset tested the same BASE service under
+two policies. **B0** is the native auto-response policy. **B1** adds a
+system-layer server-VAD / `force_listen` turn gate, 1200 ms release silence, a
+no-speech commit guard, and a labelled client `response.create` probe. B1 is
+**client-assisted, not a model-native capability claim**. The B0/B1 labels in this subsection are scoped to V3.2.1 policy; they are not the V3.2 client-chunk B0/B1 (200/100 ms).
+
+| Scenario | N | B0 strict | B1 strict | B1 note |
+|---|---:|---:|---:|---|
+| D02N natural QA | 1 | 0/1 | 1/1 | first audio 4.49 s after source end; B0 was early |
+| D03 pause | 3 | 0/3 | 3/3 | first audio P50 2.60 s after source end |
+| D04 barge-in | 3 | 0/3 | 3/3 transport | semantic 2/3; cancel proxy 421–635 ms |
+| D05 modify | 3 | 0/3 | 3/3 transport | semantic 2/3; cancel proxy 420–434 ms |
+| D06 false trigger | 3 | 0/3 | 2/3 gated | background speech still false |
+| **Paired total** | **13** | **0/13** | **12/13** | functional B1 11/13 |
+
+The guard is not free: the 1200 ms release silence is part of B1 latency. It
+also changes the listen/speak control input. On D04/D05, recovery audio exists
+in 6/6 cases, but only 4/6 were plausible by manual review; two transcripts were
+gibberish. Silence and Gaussian noise were gated; background speech was not.
+
+![Reliability comparison](docs/omnieval/v3.2.1/reports/charts/reliability_comparison.svg)
+
+![Early-response gate](docs/omnieval/v3.2.1/reports/charts/early_response_gate.svg)
+
+![Interruption recovery](docs/omnieval/v3.2.1/reports/charts/interruption_recovery_timeline.svg)
+
+![D06 false-trigger gate](docs/omnieval/v3.2.1/reports/charts/false_trigger_gate.svg)
+
+- [V3.2.1 reliability report](docs/omnieval/v3.2.1/reports/RELIABILITY_REPORT.md)
+- [V3.2 audit corrections](docs/omnieval/v3.2.1/reports/AUDIT_CORRECTIONS_V32.md)
+- [V3.2.1 README](docs/omnieval/v3.2.1/README.md)
+- [V3.2.1 public slim zip](docs/omnieval/releases/TianBao-OmniEval-v3.2.1-Duplex-20261211.zip)
+
+Audit corrections that matter for reading V3.2: the **42** negative
+`TTFA_turn` samples are across all 90 records; the **65-response pooled normal**
+cohort has **22**. D04/D05's negatives are the first answer being interrupted,
+not normal early answers. FullDuplexBench is present locally with **890**
+samples; official scoring was not run. The frozen V3.2 slim zip actually has
+**48 regular files**, and the full tar has **527 regular files**, not 47/526.
+
 ### What is not complete
 
 - Step 2516 same-protocol regression. The language-backbone export exists, but P3 has not started.
-- Repetition / catastrophic-forgetting analysis, native full-duplex, TTFA/RTF/inter-chunk/interruption metrics.
+- Repetition / catastrophic-forgetting analysis; V3.2 native duplex is only a partial deployment study (playback, interruption-recovery and Stage2 decomposition remain open).
 - Real agent tool execution and terminal-state assertions; the P1 agent run is text-side diagnostic only.
 - Dual-GPU PP=2 and Omni stage comparison.
 - Simulation and real-robot demonstrations.
 
-The P1 status is **COMPLETE_WITH_PARTIALS**: standard vLLM BASE single-GPU is measured; native Omni/duplex is blocked; agent execution is not claimed.
+The P1 status is **COMPLETE_WITH_PARTIALS**: standard vLLM BASE single-GPU is measured; V3.2 provides a partial native-duplex runtime study, not an M1 pass; agent execution is not claimed.
 
 ## Why the problem is difficult
 
