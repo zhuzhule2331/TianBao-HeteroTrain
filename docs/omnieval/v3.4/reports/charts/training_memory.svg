@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" role="img" aria-labelledby="title desc">
+<title id="title">Training state is distributed, not resident on one GPU</title>
+<desc id="desc">Logical state 76.27 GiB checkpoint / 91.52 GiB with gradients versus 24 GiB per GPU.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker>
+</defs>
+<rect width="900" height="620" fill="#ffffff"/>
+<text x="40" y="48" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="24" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Training state is distributed, not resident on one GPU</text>
+<text x="40" y="76" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Logical state 76.27 GiB checkpoint / 91.52 GiB with gradients versus 24 GiB per GPU.</text>
+<text x="40" y="174" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Checkpoint state</text>
+<rect x="250" y="150" width="472.8616" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8"/>
+<text x="734.8616" y="174" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#1d4ed8" font-weight="bold" text-anchor="start" opacity="1.0">76.27 GiB</text>
+<text x="40" y="266" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">With gradients</text>
+<rect x="250" y="242" width="567.4426" height="34" rx="6" fill="#fef3c7" stroke="#b45309"/>
+<text x="829.4426" y="266" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#b45309" font-weight="bold" text-anchor="start" opacity="1.0">91.52 GiB</text>
+<text x="40" y="358" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Single GPU capacity</text>
+<rect x="250" y="334" width="148.8" height="34" rx="6" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="410.8" y="358" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#6b7280" font-weight="bold" text-anchor="start" opacity="1.0">24.00 GiB</text>
+<text x="40" y="450" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Per-rank placement (P16)</text>
+<text x="60" y="478" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">CPU: 2.5510B params/rank, pageable offload, FP32 master, BF16 moments</text>
+<text x="60" y="502" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">CUDA: 1.5436B params/rank, 16 resident layers, BF16 weights/grads</text>
+<text x="60" y="526" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">32K synthetic one-step peak: 14.410 GiB allocated / 20.725 GiB reserved</text>
+<text x="40" y="560" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#b91c1c" font-weight="bold" text-anchor="start" opacity="1.0">48 GiB total physical memory is two separate 24 GiB pools, not one shared 48 GiB pool.</text>
+<line x1="40" y1="576" x2="860" y2="576" stroke="#e5e7eb"/>
+<text x="40" y="596" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Source: docs/memory_model.md, docs/architecture.md, benchmarks/verified_metrics.json.</text>
+<text x="40" y="614" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Static arithmetic excludes activations, communication buffers, fragmentation and driver residency.</text>
+</svg>

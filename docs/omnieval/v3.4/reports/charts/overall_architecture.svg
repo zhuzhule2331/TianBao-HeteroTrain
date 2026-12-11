@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">TianBao engineering loop: train, evaluate, deploy</title>
+<desc id="desc">Evidence-first chain. Each stage has a different topology; none is PP=2.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker>
+</defs>
+<rect width="1200" height="620" fill="#ffffff"/>
+<text x="40" y="48" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="24" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">TianBao engineering loop: train, evaluate, deploy</text>
+<text x="40" y="76" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Evidence-first chain. Each stage has a different topology; none is PP=2.</text>
+<text x="40" y="112" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#1d4ed8" font-weight="bold" text-anchor="start" opacity="1.0">1  TRAINING</text>
+<text x="40" y="140" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">2 x RTX 3090, FSDP2, pageable CPU offload</text>
+<rect x="40" y="156" width="330" height="300" rx="10" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+<text x="60" y="190" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="15" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Supervised-token plan</text>
+<text x="60" y="214" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">language backbone only: 8.19B params</text>
+<rect x="60" y="236" width="130" height="70" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text x="125" y="264" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Rank 0</text>
+<text x="125" y="286" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">FSDP shard</text>
+<rect x="220" y="236" width="130" height="70" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text x="285" y="264" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Rank 1</text>
+<text x="285" y="286" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">FSDP shard</text>
+<line x1="190" y1="271" x2="220" y2="271" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="60" y="340" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">All-Gather / Reduce-Scatter over SHM</text>
+<text x="60" y="364" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#b91c1c" font-weight="normal" text-anchor="start" opacity="1.0">No NVLink, no direct P2P</text>
+<rect x="60" y="384" width="290" height="52" rx="10" fill="#d1fae5" stroke="#047857" stroke-width="2"/>
+<text x="75" y="407" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Hybrid AdamW: FP32 CPU master</text>
+<text x="75" y="426" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">BF16 moments + stochastic rounding</text>
+<text x="40" y="494" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Step 2516  ·  76.27 GiB logical state</text>
+<text x="40" y="516" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">checkpoint TT_RAW_V1, 2 ranks</text>
+<text x="405" y="112" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#b45309" font-weight="bold" text-anchor="start" opacity="1.0">2  EVALUATION</text>
+<text x="405" y="140" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Independent replicas, frozen protocol</text>
+<rect x="405" y="156" width="360" height="300" rx="10" fill="#fffdf7" stroke="#b45309" stroke-width="2"/>
+<rect x="425" y="184" width="150" height="100" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="500" y="212" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">GPU0</text>
+<text x="500" y="238" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Step2516</text>
+<text x="500" y="260" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">:18025</text>
+<rect x="600" y="184" width="145" height="100" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="672" y="212" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">GPU1</text>
+<text x="672" y="238" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="15" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Base + QLoRA</text>
+<text x="672" y="260" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">:18026</text>
+<text x="425" y="316" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Same prompts, decoding, seed</text>
+<text x="425" y="340" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">524 rows/model: 324 core + 200 general</text>
+<text x="425" y="364" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">paired right-&gt;wrong / wrong-&gt;right</text>
+<rect x="425" y="384" width="320" height="52" rx="10" fill="#f3f4f6" stroke="#6b7280" stroke-width="2"/>
+<text x="440" y="407" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Text, ChartQA, AISHELL, persona</text>
+<text x="440" y="426" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">aggregate scores only in public artifacts</text>
+<text x="405" y="494" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#b91c1c" font-weight="bold" text-anchor="start" opacity="1.0">Not PP=2  ·  different GPU topology</text>
+<text x="405" y="516" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">latency is not a training-speed claim</text>
+<text x="810" y="112" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#047857" font-weight="bold" text-anchor="start" opacity="1.0">3  DEPLOYMENT</text>
+<text x="810" y="140" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">vLLM-Omni module-stage split</text>
+<rect x="810" y="156" width="350" height="300" rx="10" fill="#f7fdfa" stroke="#047857" stroke-width="2"/>
+<rect x="830" y="184" width="145" height="100" rx="10" fill="#d1fae5" stroke="#047857" stroke-width="2"/>
+<text x="902" y="212" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">GPU0</text>
+<text x="902" y="238" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Thinker</text>
+<text x="902" y="260" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">language + audio encoder</text>
+<rect x="1000" y="184" width="140" height="100" rx="10" fill="#d1fae5" stroke="#047857" stroke-width="2"/>
+<text x="1070" y="212" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">GPU1</text>
+<text x="1070" y="238" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="15" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Talker</text>
+<text x="1070" y="260" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">+ Code2Wav</text>
+<line x1="975" y1="234" x2="1000" y2="234" stroke="#047857" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="830" y="316" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Display service stays on GPU1</text>
+<text x="830" y="340" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Client audio chunks + turn gate</text>
+<text x="830" y="364" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">VAD / force-listen / no-speech guard</text>
+<rect x="830" y="384" width="310" height="52" rx="10" fill="#f3f4f6" stroke="#6b7280" stroke-width="2"/>
+<text x="845" y="407" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">90 native + 13 paired cases</text>
+<text x="845" y="426" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#b91c1c" font-weight="normal" text-anchor="start" opacity="1.0">real playback NOT tested</text>
+<text x="810" y="494" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#b91c1c" font-weight="bold" text-anchor="start" opacity="1.0">Module split is not language PP=2</text>
+<text x="810" y="516" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">48 GiB total is not one 48 GiB pool</text>
+<line x1="40" y1="555" x2="1160" y2="555" stroke="#e5e7eb"/>
+<text x="40" y="575" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Source: docs/architecture.md, docs/memory_model.md, V3.1-V3.4 run configs.</text>
+<text x="40" y="593" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Status: research system, no production promotion, no M1 acceptance claim.</text>
+</svg>

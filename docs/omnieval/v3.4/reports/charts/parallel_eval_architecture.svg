@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title desc">
+<title id="title">Dual-GPU evaluation: independent replicas, not PP=2</title>
+<desc id="desc">Step2516 and Base+QLoRA run concurrently on separate GPUs under one frozen protocol.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker>
+</defs>
+<rect width="1000" height="620" fill="#ffffff"/>
+<text x="40" y="48" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="24" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Dual-GPU evaluation: independent replicas, not PP=2</text>
+<text x="40" y="76" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Step2516 and Base+QLoRA run concurrently on separate GPUs under one frozen protocol.</text>
+<rect x="40" y="130" width="920" height="100" rx="10" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+<text x="60" y="165" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="15" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Client harness: identical prompts, temperature 0, top_p 1, seed 42, enable_thinking=false</text>
+<text x="60" y="194" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">BF16, max_model_len 4096, TP1/PP1, enforce_eager=true, prefix caching off</text>
+<text x="60" y="216" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">324 core rows + 200 general rows per model; Base rows reuse frozen V3.1 raw outputs.</text>
+<line x1="260" y1="230" x2="260" y2="280" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="740" y1="230" x2="740" y2="280" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="280" width="390" height="210" rx="10" fill="#fffdf7" stroke="#b45309" stroke-width="2"/>
+<text x="80" y="314" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#b45309" font-weight="bold" text-anchor="start" opacity="1.0">GPU0  ·  Step2516 full checkpoint</text>
+<text x="80" y="340" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">vLLM 0.28.0+cu129  ·  127.0.0.1:18025</text>
+<text x="80" y="368" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">GSM8K 100  ·  IFEval 100  ·  FollowBench 100</text>
+<text x="80" y="392" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">C-Eval 100  ·  CMMLU 100  ·  persona 12 unique</text>
+<text x="80" y="416" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">ChartQA 100  ·  AISHELL 30</text>
+<text x="80" y="450" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Outputs: scores, finish reasons, anomaly flags</text>
+<rect x="550" y="280" width="390" height="210" rx="10" fill="#f7fdfa" stroke="#047857" stroke-width="2"/>
+<text x="570" y="314" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#047857" font-weight="bold" text-anchor="start" opacity="1.0">GPU1  ·  Base + QLoRA adapter</text>
+<text x="570" y="340" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">vLLM 0.28.0+cu129  ·  127.0.0.1:18026</text>
+<text x="570" y="368" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">Base alias qlora-base  ·  adapter alias qlora</text>
+<text x="570" y="392" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="start" opacity="1.0">r=8 on q_proj/v_proj  ·  3,833,856 trainable</text>
+<text x="570" y="416" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">QLoRA ChartQA only 20 paired cases</text>
+<text x="570" y="450" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">182/324 core outputs differ from Base</text>
+<rect x="260" y="510" width="480" height="40" rx="10" fill="#f3f4f6" stroke="#6b7280" stroke-width="2"/>
+<text x="500" y="536" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="bold" text-anchor="middle" opacity="1.0">Paired analysis: absolute delta, Wilson 95% CI, transitions</text>
+<line x1="40" y1="568" x2="960" y2="568" stroke="#e5e7eb"/>
+<text x="40" y="588" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Source: V3.3_RUN_CONFIG.json, V3.4_RUN_CONFIG.json, V3.3 model comparison summary.</text>
+<text x="40" y="606" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Different GPUs and different actual output lengths; no strict same-GPU fixed-token speed claim.</text>
+</svg>

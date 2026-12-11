@@ -47,12 +47,14 @@
 - `OMNIEVAL_FINAL_STAGE_REPORT_20261211.md`
 - `TRAINING_RECOVERY_PLAN.md`
 - `SVG_WHITESPACE_FIX.md`
+- `PUBLIC_RELEASE_SECURITY_AUDIT.md`
+- `PROJECT_ACHIEVEMENTS_20261211.md`
 - `MULTIMODAL_RESULTS.json`
 - `V34_RUN_CONFIG.json`
 - `charts/` (ChartQA, AISHELL, G0–G4, normalized V3.3 charts)
 - `step2516/chartqa`, `qlora/chartqa20`, `*/aishell`, `*/system_prompt`
 - `run_media_concurrent.py`, `run_system_prompt.py`, `analyze_multimodal.py`,
-  `charts_v34.py`, `normalize_svg.py`
+  `charts_v34.py`, `readme_charts.py`, `normalize_svg.py`
 
 ## Not tested
 

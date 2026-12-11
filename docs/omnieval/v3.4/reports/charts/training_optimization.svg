@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" role="img" aria-labelledby="title desc">
+<title id="title">Optimizer overlap: local gain is not the full-step gain</title>
+<desc id="desc">Two different denominators. The 18.90% native-update reduction becomes 1.44% on the complete step.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker>
+</defs>
+<rect width="900" height="620" fill="#ffffff"/>
+<text x="40" y="48" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="24" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Optimizer overlap: local gain is not the full-step gain</text>
+<text x="40" y="76" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="13" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Two different denominators. The 18.90% native-update reduction becomes 1.44% on the complete step.</text>
+<text x="40" y="130" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Native update stage (seconds)</text>
+<text x="40" y="154" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">2 threads per rank; serial vs overlap</text>
+<rect x="60" y="273.31915000000004" width="120" height="156.68085" rx="7" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="120" y="261.31915000000004" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#6b7280" font-weight="bold" text-anchor="middle" opacity="1.0">10.445 s</text>
+<text x="120" y="452" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">Serial</text>
+<rect x="240" y="302.930035" width="120" height="127.069965" rx="7" fill="#dbeafe" stroke="#1d4ed8"/>
+<text x="300" y="290.930035" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="16" fill="#1d4ed8" font-weight="bold" text-anchor="middle" opacity="1.0">8.471 s</text>
+<text x="300" y="452" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">Overlap</text>
+<text x="420" y="250" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="30" fill="#047857" font-weight="bold" text-anchor="middle" opacity="1.0">-18.90%</text>
+<text x="420" y="278" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">native stage only</text>
+<text x="420" y="310" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">10.445 -&gt; 8.471 s</text>
+<line x1="40" y1="474" x2="430" y2="474" stroke="#6b7280"/>
+<text x="40" y="500" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#111827" font-weight="bold" text-anchor="start" opacity="1.0">Complete training step (seconds)</text>
+<text x="40" y="522" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Same overlap schedule, 2 threads</text>
+<rect x="500" y="391.991734" width="100" height="38.00826599999999" rx="7" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="550" y="379.991734" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#6b7280" font-weight="bold" text-anchor="middle" opacity="1.0">41.335 s</text>
+<text x="550" y="452" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">Serial</text>
+<rect x="650" y="395.570452" width="100" height="34.42954800000001" rx="7" fill="#dbeafe" stroke="#1d4ed8"/>
+<text x="700" y="383.570452" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="14" fill="#1d4ed8" font-weight="bold" text-anchor="middle" opacity="1.0">40.738 s</text>
+<text x="700" y="452" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">Overlap</text>
+<text x="780" y="250" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="26" fill="#b45309" font-weight="bold" text-anchor="middle" opacity="1.0">-1.44%</text>
+<text x="780" y="278" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#4b5563" font-weight="normal" text-anchor="middle" opacity="1.0">complete step</text>
+<text x="780" y="310" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#111827" font-weight="normal" text-anchor="middle" opacity="1.0">41.335 -&gt; 40.738 s</text>
+<line x1="470" y1="474" x2="860" y2="474" stroke="#6b7280"/>
+<text x="40" y="552" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="12" fill="#b91c1c" font-weight="bold" text-anchor="start" opacity="1.0">Do not convert the 18.90% local reduction into an 18.90% training speedup.</text>
+<line x1="40" y1="574" x2="860" y2="574" stroke="#e5e7eb"/>
+<text x="40" y="594" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">Source: benchmarks/verified_metrics.json overlap; docs/optimizer_design.md.</text>
+<text x="40" y="612" font-family="DejaVu Sans, Noto Sans CJK SC, Arial, sans-serif" font-size="11" fill="#4b5563" font-weight="normal" text-anchor="start" opacity="1.0">The thread screen (12 vs 2: 40.658 vs 41.335 s, +1.64%) is a separate short screen, not a production optimum.</text>
+</svg>
